@@ -768,6 +768,7 @@ _CLIENT_TYPES: Final = frozenset(
         "voice.text",
         "voice.interrupt",
         "voice.route",
+        "voice.playback",
         "voice.end",
     }
 )

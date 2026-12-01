@@ -246,6 +246,8 @@ EXAMPLES: list[tuple[str, dict[str, Any]]] = [
     ("client", {"type": "voice.text", "id": "v-2", "text": "toca Djavan"}),
     ("client", {"type": "voice.interrupt"}),
     ("client", {"type": "voice.route", "route": "headset"}),
+    ("client", {"type": "voice.playback", "state": "started"}),
+    ("client", {"type": "voice.playback", "state": "finished"}),
     ("client", {"type": "voice.end", "reason": "client"}),
     ("server", {"type": "voice.end", "reason": "silence"}),
     ("server", {"type": "voice.end", "reason": "playback"}),
@@ -530,3 +532,28 @@ def test_voice_start_may_say_where_the_voice_plays_and_refuses_other_routes() ->
         p.parse_message(base % "earpiece", source="client")
     with pytest.raises(p.InvalidMessageError):
         p.parse_message('{"type":"voice.route","route":"earpiece"}', source="client")
+
+
+def test_voice_playback_passes_through_the_parser() -> None:
+    """The parser rejected "voice.playback" as unknown: the model existed but the type did not."""
+    message = p.parse_message({"type": "voice.playback", "state": "started"}, source="client")
+    assert isinstance(message, p.VoicePlayback) and message.state == "started"
+    with pytest.raises(p.InvalidMessageError):
+        p.parse_message({"type": "voice.playback", "state": "started"}, source="server")
+
+
+def test_every_declared_message_type_is_accepted_by_the_parser() -> None:
+    """A message model added to a union must also be in the allowlist the parser checks."""
+    import typing
+
+    def types_of(union: Any) -> set[str]:
+        found: set[str] = set()
+        for member in typing.get_args(union):
+            if hasattr(member, "model_fields"):
+                found.add(member.model_fields["type"].default)
+            else:  # a nested union (e.g. the memory requests, which share one type)
+                found |= types_of(member)
+        return found
+
+    assert types_of(p.ClientMessage) == p._CLIENT_TYPES
+    assert types_of(p.ServerMessage) == p._SERVER_TYPES
