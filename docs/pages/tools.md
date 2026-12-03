@@ -45,12 +45,12 @@ class OpenApp(Tool):
 | `parameters` | JSON Schema do tipo `object`. | obrigatório |
 | `tier` | Nível de segurança ([Tier](#tier)). | `WRITE` |
 | `locality` | Onde roda ([Locality](#locality)). | `EXECUTOR` |
-| `confirm` | Se pede confirmação. **Só `WRITE` pode** pôr `False`. | `True` |
+| `confirm` | Classificação: se a tool pediria confirmação com `agent.confirm_actions` ligada. **Só `WRITE` pode** pôr `False`. Sozinho, não faz a Juniper perguntar. | `True` |
 
 **Ganchos opcionais** (métodos que a tool pode sobrescrever):
 
-- `precheck(**args)`: roda **antes** de te perguntar. Pode recusar uma entrada inválida ou em conflito (devolvendo um `ToolResult(success=False)`) sem te incomodar e sem gastar uma volta do LLM.
-- `describe(**args)`: resumo de uma linha do que a chamada fará, usado na pergunta de confirmação.
+- `precheck(**args)`: roda **antes** de agir (e de te perguntar, quando há pergunta). Pode recusar uma entrada inválida ou em conflito (devolvendo um `ToolResult(success=False)`) sem te incomodar e sem gastar uma volta do LLM.
+- `describe(**args)`: resumo de uma linha do que a chamada fará, usado na pergunta de confirmação (quando ela acontece).
 - `subjects(**args)`: os nomes que a pergunta precisa citar para o seu "sim" valer para aquilo (veja [confirmação](agente.md#confirmacao)).
 
 ### O que o LLM enxerga: `to_schema()` {#to-schema}
@@ -88,11 +88,11 @@ Enum `StrEnum` com os quatro níveis do [ADR-006](../decisions/ADR-006.md) (valo
 | Tier | Comportamento | Exemplos |
 |---|---|---|
 | `READ` | Executa direto. | `list_events`, `git_search`, `recall` |
-| `WRITE` | Pede o seu "sim" na conversa (a menos que `confirm = False`). | `create_event`, `update_event`, `remember` |
-| `DESTRUCTIVE` | Pede o "sim" com aviso de irreversibilidade. Nunca dispensa a confirmação. | `delete_event`, `git_deploy`, `forget` |
-| `FORBIDDEN` | Nunca executa, nem com confirmação. | — |
+| `WRITE` | Executa na hora. Com `agent.confirm_actions` ligada, pede o seu "sim" na conversa (a menos que `confirm = False`). | `create_event`, `update_event`, `remember` |
+| `DESTRUCTIVE` | Executa na hora. Com `agent.confirm_actions` ligada, pede o "sim" com aviso de irreversibilidade e não dispensa a confirmação. | `delete_event`, `git_deploy`, `forget` |
+| `FORBIDDEN` | Nunca executa, com ou sem a chave. | — |
 
-Uma tool sem classificação é tratada como `WRITE`, para forçar uma revisão consciente em vez de executar por esquecimento. Detalhes em [Segurança](seguranca.md).
+Uma tool sem classificação é tratada como `WRITE`, para forçar uma revisão consciente em vez de executar por esquecimento. O tier por si só não pergunta mais ([ADR-038](../decisions/ADR-038.md)); o que continua perguntando ou recusando está em [Segurança](seguranca.md#ainda-pergunta). Detalhes em [Segurança](seguranca.md).
 
 ## Locality {#locality kind=classe file=brain/tools/base.py}
 
@@ -128,7 +128,7 @@ Decorator que registra a classe. Há um objeto `registry` global e o decorator a
 
 ## Tools disponíveis {#disponiveis}
 
-`juniper tools` lista as tools registradas com nome, tier, locality e descrição.
+`juniper tools` lista as tools registradas com nome, tier, locality e descrição. As marcas «(confirma)» e «(sem perguntar)» da coluna Tier valem **com `agent.confirm_actions` ligada**; desligada (o padrão), nenhuma tool `WRITE` ou `DESTRUCTIVE` pergunta por causa do tier.
 
 | Tool | Tier | Locality | O que faz | Página |
 |---|---|---|---|---|
@@ -161,7 +161,7 @@ Ainda não implementadas: `run_shell` e `open_app` (arquivo `system.py`). As too
 
 - A validação do schema é rasa: confere a estrutura mínima, não se cada propriedade é um JSON Schema válido.
 - O tier é fixo por classe. A futura `run_shell` terá tier dinâmico (decidido pelo comando), e o tier da classe servirá de piso.
-- A **confirmação**, ao contrário, pode depender da chamada: uma tool `WRITE` sobrescreve `requires_confirmation(**args)` (padrão: segue `confirm`) para dispensar a pergunta em chamadas seguras pelos próprios argumentos, como `open_url` com um domínio de confiança. `DESTRUCTIVE` sempre pergunta, e um gancho que falha também pergunta.
+- A **confirmação**, ao contrário, pode depender da chamada: uma tool `WRITE` sobrescreve `requires_confirmation(**args)` (padrão: segue `confirm`) para dispensar a pergunta em chamadas seguras pelos próprios argumentos, como `open_url` com um domínio de confiança. Isso só importa com `agent.confirm_actions` ligada: aí `DESTRUCTIVE` sempre pergunta, e um gancho que falha também pergunta.
 - O registry é global do processo; os testes isolam isso trocando o conteúdo dele. Não há `unregister`.
 - A ordem de `all()` e `schemas()` não é estável entre arquivos.
 

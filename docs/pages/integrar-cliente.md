@@ -14,7 +14,7 @@ O cérebro não tem SDK: qualquer programa que fale WebSocket e JSON pode ser um
 Um cliente da Juniper é **fino** ([ADR-012](../decisions/ADR-012.md)):
 
 - Só envia o que o usuário escreveu e mostra o que o cérebro devolve. Não decide nada, não guarda memória, não acessa o MongoDB.
-- **Não interpreta confirmações.** Quando a Juniper pergunta "Posso marcar?", a resposta do usuário é só o próximo `chat.send`; quem decide se é um "sim" é o cérebro ([ADR-010](../decisions/ADR-010.md)). Nunca mande um "sim" automático.
+- **Não interpreta confirmações.** Quando a Juniper pergunta "Posso marcar?" (hoje só nos casos que ainda perguntam), a resposta do usuário é só o próximo `chat.send`; quem decide se é um "sim" é o cérebro ([ADR-010](../decisions/ADR-010.md)). Nunca mande um "sim" automático.
 - Não enfileira mensagens offline: se a conexão caiu, avise e deixe o usuário reenviar.
 - Guarda o token como segredo (cofre do sistema, variável de ambiente, arquivo `600`); nunca em código, URL ou log.
 - Usa um `device_id` estável por instalação (uma segunda conexão com o mesmo `device_id` derruba a primeira).
@@ -74,7 +74,7 @@ Para testar contra o ambiente de desenvolvimento: `JUNIPER_TOKEN="$(cat .juniper
 
 ## Confirmações {#confirmacoes}
 
-Uma ação que altera algo termina o turno com uma pergunta, em texto, dentro de `chat.token`:
+Por padrão uma ação que altera algo executa na hora ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)). Onde ainda há confirmação (`agent.confirm_actions` ligada no servidor, conteúdo lido de fora, leitura de arquivo pedida por outro canal), o turno termina com uma pergunta, em texto, dentro de `chat.token`:
 
 ```text
 → chat.send   "marca dentista amanhã às 16h"
@@ -128,7 +128,7 @@ Ela é somente leitura. Mudanças na memória passam pelo WebSocket (`memory.req
 ## Segurança {#seguranca}
 
 - Conecte só por uma rede privada cifrada: o protocolo é `ws://` ([Visão geral da produção](producao.md#rede)).
-- Um cliente com o token tem o mesmo poder de qualquer outro: todas as tools, com confirmação. Dê o token só a programas em que você confia.
+- Um cliente com o token tem o mesmo poder de qualquer outro: todas as tools (com confirmação só onde ela ainda existe). Dê o token só a programas em que você confia.
 - Trate todo texto que vem do cérebro como **texto**: nunca o interprete como HTML ou comando.
 
 ## Para saber mais {#para-saber-mais}

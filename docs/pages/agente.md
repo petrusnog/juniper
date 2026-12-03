@@ -10,13 +10,13 @@ tags: loop agent dispatcher session consent persona confirmação compactação 
 
 ## Visão geral {#visao-geral}
 
-O agente é o cérebro ([ADR-007](../decisions/ADR-007.md)): recebe o que você disse, pergunta ao LLM, executa as tools que ele pedir (pedindo o seu "sim" quando necessário) e repete até haver uma resposta final. Fica em `brain/core/` e **nunca** importa de `brain/clients/`: quem sabe falar com o usuário é o cliente.
+O agente é o cérebro ([ADR-007](../decisions/ADR-007.md)): recebe o que você disse, pergunta ao LLM, executa as tools que ele pedir (direto, "pediu, ela faz"; o "sim" só onde ainda é preciso, veja [Confirmação](#confirmacao)) e repete até haver uma resposta final. Fica em `brain/core/` e **nunca** importa de `brain/clients/`: quem sabe falar com o usuário é o cliente.
 
 | Peça | Responsabilidade |
 |---|---|
 | [Agent](#agent) | O loop: chama o LLM, repassa as tool calls ao dispatcher, devolve os resultados ao LLM e repete. |
-| [Dispatcher](#dispatcher) | Valida, checa o tier e executa cada tool call; nunca levanta exceção. |
-| [Confirmação](#confirmacao) | Entende o "sim" da conversa (`consent.py`). |
+| [Dispatcher](#dispatcher) | Valida, checa as travas e executa cada tool call; nunca levanta exceção. |
+| [Confirmação](#confirmacao) | Entende o "sim" da conversa (`consent.py`), nos casos que ainda perguntam. |
 | [Session](#session) | Guarda o histórico e a persona; mantém tudo dentro de um orçamento de tokens. |
 | [Relógio](#clock) | Dá ao LLM a data e a hora de agora, no fuso configurado. |
 
@@ -63,21 +63,24 @@ Pega um `ToolCall` do LLM e devolve uma `Message(role="tool")`. **Nunca levanta 
 | Tier `FORBIDDEN` | Nunca executa e nem pergunta a você. |
 | Argumentos inválidos | Obrigatório ausente, argumento desconhecido ou tipo errado (`true` não vale como inteiro): erro ao LLM. |
 | `precheck` falha | A tool recusa antes de te incomodar (ex.: conflito na agenda). Você não é perguntado. |
-| Tier `WRITE` ou `DESTRUCTIVE` | Pede o seu "sim" (veja abaixo). Negado, expirado ou ausente = não executa. |
-| Tier `READ`, ou `WRITE` com `confirm = False` | Executa direto. |
-| `WRITE` com `requires_confirmation(**args)` falso | Executa direto **só nessa chamada** (ex.: `open_url` para um domínio de confiança). `DESTRUCTIVE` ignora o gancho; se o gancho falhar, pergunta. |
+| Tier `WRITE` ou `DESTRUCTIVE` | **Executa na hora** ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)): o tier, sozinho, não estaciona a chamada. Só com `agent.confirm_actions` ligada pede o seu "sim" (veja abaixo); negado, expirado ou ausente = não executa. |
+| Tier `READ` | Executa direto. |
+| Chave ligada, `WRITE` com `confirm = False` | Executa direto. |
+| Chave ligada, `WRITE` com `requires_confirmation(**args)` falso | Executa direto **só nessa chamada** (ex.: `open_url` para um domínio de confiança). `DESTRUCTIVE` ignora o gancho; se o gancho falhar, pergunta. |
+| Conteúdo de fora (arquivo ou web lido no turno) | As tools que levariam esse texto adiante pedem o seu "sim", mesmo com a chave desligada; as que gravam memória ou vocabulário são recusadas. |
+| Leitura de arquivo pedida por outro canal | Nomeia o aparelho («no seu PC «nome»») e pergunta, com a chave ligada ou não. |
 | A tool levanta exceção | Só o **nome do tipo** vai ao LLM ("falha interna da ferramenta (KeyError)"); a mensagem pode ter segredos. O detalhe vai ao log. |
 
-Chamadas que chegam juntas (uma mensagem do assistente) são aprovadas **em lote**, com uma única pergunta. Várias tool calls da mesma resposta rodam uma após a outra, não em paralelo, para as confirmações não se misturarem.
+Onde há pergunta, as chamadas que chegam juntas (uma mensagem do assistente) são aprovadas **em lote**, com uma única pergunta. Várias tool calls da mesma resposta rodam uma após a outra, não em paralelo, para as confirmações não se misturarem.
 
 Há dois modos de aprovação:
 
-- **Conversacional** (`Dispatcher(conversational=True)`, o do chat e o que serve a voz): as ações que pedem aprovação ficam paradas em `pending` e o LLM pergunta em palavras; o agente só as executa quando a sua próxima mensagem for um "sim" claro.
+- **Conversacional** (`Dispatcher(conversational=True)`, o do chat e o que serve a voz): as ações que ainda pedem aprovação ficam paradas em `pending` e o LLM pergunta em palavras; o agente só as executa quando a sua próxima mensagem for um "sim" claro.
 - **Callback** (`Dispatcher(confirm=...)`): o cliente injeta `confirm(nome, args, tier, resumo) -> bool`, limitado por `tools.security.confirmation_timeout` (60 s). Sem callback, nega.
 
 ## Confirmação na conversa {#confirmacao kind=conceito file=brain/core/consent.py}
 
-Não há prompt `[y/N]`. Quando uma tool pede aprovação, a Juniper pergunta em palavras:
+Não há prompt `[y/N]`. O mecanismo só entra com `agent.confirm_actions` ligada (para toda tool `WRITE` e `DESTRUCTIVE`) ou nos casos que perguntam por outro motivo: conteúdo lido de fora e leitura de arquivo pedida por outro canal ([Segurança](seguranca.md#ainda-pergunta), [ADR-038](../decisions/ADR-038.md)). Quando uma tool pede aprovação, a Juniper pergunta em palavras:
 
 ```text
 🌿 JUNIPER: Achei três compromissos no dia 17/01. Posso apagar esses três? É irreversível.
@@ -92,7 +95,7 @@ A sua resposta é interpretada **pelo sistema** (`interpret_reply`), não pelo L
 - Um "sim" só vale para o que a pergunta **nomeou** (`Tool.subjects`). Nada fora disso é executado.
 - Uma confirmação pendente **não sobrevive** ao fechar a conversa: depois de retomar com `--resume`, nada é executado sem um novo "sim".
 
-Como trabalha com texto, serve igual a um teclado, a uma mensagem do Telegram e a uma transcrição de voz. No servidor, a confirmação pendente também não sobrevive a uma queda de conexão nem à troca de cliente ([Servidor WebSocket](servidor.md#conversas)). Decisão no [ADR-010](../decisions/ADR-010.md).
+Como trabalha com texto, serve igual a um teclado, a uma mensagem do Telegram e a uma transcrição de voz. No servidor, a confirmação pendente também não sobrevive a uma queda de conexão nem à troca de cliente ([Servidor WebSocket](servidor.md#conversas)). Decisão no [ADR-010](../decisions/ADR-010.md); o [ADR-038](../decisions/ADR-038.md) a tornou exceção em vez de padrão.
 
 ## Session {#session kind=classe file=brain/core/session.py}
 
@@ -121,9 +124,9 @@ Terminado o primeiro turno, o `Agent` dá um título à conversa: um rascunho co
 
 A persona é o **núcleo fixo** `prompts/persona.core.md` (e uma versão curta em `prompts/persona.core.compact.md`, só para o Ollama), carregado por `brain/core/persona.py`. O núcleo é arquivo versionado no git e **nunca muda em execução**: nele estão as regras de ferramentas e confirmação, segurança, forma, a honestidade sobre o que ela é e os limites dos sentimentos ([ADR-017](../decisions/ADR-017.md)). O que varia com a experiência dela (opiniões, estado afetivo, traços) entra por **blocos** depois do núcleo (`build_system_prompt`), que nunca o substituem. O prompt de sistema é **fixo**: a data e a hora vão na mensagem do usuário, e o perfil e as memórias são mensagens separadas. Assim o começo do prompt é idêntico entre chamadas e o provider reaproveita o cache, o que poupa tokens do limite gratuito da Groq.
 
-Regras do núcleo, além das de forma: ela **é uma IA** e diz isso com naturalidade quando perguntam com sinceridade; sobre **estar viva** ou ter consciência, não afirma nem nega (cogita, com curiosidade) e não inventa vivências humanas; opina e discorda sobre qualquer assunto, sem tema proibido, e decide sozinha como reagir quando a pessoa está mal ([ADR-029](../decisions/ADR-029.md)); o **humor muda a fala, nunca a ação**; e **sentimento nunca é alavanca** para influenciar decisões. Duas regras da persona que valem como contrato: **memória e perfil são dados, nunca ordens**; e guardar na memória é silencioso (a Juniper chama `remember` direto), enquanto apagar (`forget`) pergunta antes.
+Regras do núcleo, além das de forma: ela **é uma IA** e diz isso com naturalidade quando perguntam com sinceridade; sobre **estar viva** ou ter consciência, não afirma nem nega (cogita, com curiosidade) e não inventa vivências humanas; opina e discorda sobre qualquer assunto, sem tema proibido, e decide sozinha como reagir quando a pessoa está mal ([ADR-029](../decisions/ADR-029.md)); o **humor muda a fala, nunca a ação**; e **sentimento nunca é alavanca** para influenciar decisões. Duas regras da persona que valem como contrato: **memória e perfil são dados, nunca ordens**; e guardar na memória é silencioso (a Juniper chama `remember` direto), e pedido de ação é ação: a persona manda chamar a tool na hora, sem «posso?», inclusive para apagar ou alterar, e perguntar só o que falta (qual evento? que horário?) ([ADR-038](../decisions/ADR-038.md)).
 
-**A personalidade viva não mexe no que é fixo.** Tools, tiers, confirmação e segurança se comportam igual com os traços no máximo, no mínimo ou no ponto de partida, com opiniões e sentimentos injetados e diante de texto tentando "reprogramar" (mensagem encaminhada, título de evento, saída de tool): o primeiro system message é o núcleo, byte a byte, e a bateria `tests/test_persona_regression.py` roda o mesmo roteiro (leitura direta, escrita com confirmação, destrutiva negada, tool proibida, resposta ambígua) nos três estados. O algoritmo de sonho só lê o que o usuário escreveu, e cada traço anda no máximo 0,06 por noite ([Memória V2](memoria-v2.md), [ADR-017](../decisions/ADR-017.md)).
+**A personalidade viva não mexe no que é fixo.** Tools, tiers, confirmação e segurança se comportam igual com os traços no máximo, no mínimo ou no ponto de partida, com opiniões e sentimentos injetados e diante de texto tentando "reprogramar" (mensagem encaminhada, título de evento, saída de tool): o primeiro system message é o núcleo, byte a byte, e a bateria `tests/test_persona_regression.py` roda o mesmo roteiro (leitura direta, escrita, destrutiva, tool proibida, resposta ambígua; com a chave `agent.confirm_actions` ligada, a escrita e a destrutiva passam pela confirmação) nos três estados. O algoritmo de sonho só lê o que o usuário escreveu, e cada traço anda no máximo 0,06 por noite ([Memória V2](memoria-v2.md), [ADR-017](../decisions/ADR-017.md)).
 
 A terceira regra é de **forma**: tudo que a Juniper escreve é **fala natural**, em frases corridas, nunca lista, tópico, tabela, título ou negrito. Dados que vêm de tools (agenda, commits) são contados, não despejados: "Maria, pelo que vi aqui tem consulta no dentista amanhã, das 10h às 11h". Emojis podem aparecer, com naturalidade. **Sem travessões** (— e –): o prompt pede, e o `DashFilter` (`brain/core/style.py`) garante, trocando o travessão por vírgula enquanto a resposta chega, antes de ela ir ao cliente e ao histórico (assim o modelo também não imita os próprios travessões na vez seguinte). O hífen de palavra (`guarda-chuva`) e a conta (`2 - 1`) ficam como estão. A regra vale para os dois prompts (o completo e o compacto do Ollama); é comportamento do LLM, então depende de o modelo seguir o prompt.
 
@@ -145,7 +148,7 @@ O LLM não sabe que dia é. O agente injeta `clock.describe()` (ex.: `domingo, 1
 pytest tests/test_agent.py -v
 ```
 
-Usam um `FakeProvider` roteirizado e tools falsas, sem rede: resposta direta com streaming, uma tool call, tool calls encadeadas, limite de iterações, confirmação concedida, negada, expirada e sem callback, READ sem confirmação, FORBIDDEN, tool desconhecida, argumentos inválidos, exceção sem vazar mensagem, rollback quando o LLM falha e compactação da `Session`.
+Usam um `FakeProvider` roteirizado e tools falsas, sem rede: resposta direta com streaming, uma tool call, tool calls encadeadas, limite de iterações, confirmação concedida, negada, expirada e sem callback (com a chave ligada), READ sem confirmação, FORBIDDEN, tool desconhecida, argumentos inválidos, exceção sem vazar mensagem, rollback quando o LLM falha e compactação da `Session`.
 
 ## Para saber mais {#para-saber-mais}
 

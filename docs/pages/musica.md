@@ -32,7 +32,7 @@ O que acontece depende de **por onde o pedido chegou**: o cérebro diz isso ao m
 | **App do celular** (texto ou voz) | abrem no celular e dão o play, **sem segunda pergunta**: o pedido da pessoa é a confirmação |
 | **Terminal, Telegram** e outros | **não abrem nada**, nem que haja um celular conectado: devolvem o link para o modelo mandar na resposta |
 
-A pergunta de confirmação continua valendo para endereços fora da lista de confiança (`tools.open_url.trusted_domains`): a música é a exceção porque o link é montado pelo cérebro a partir do resultado da busca, nunca digitado pelo modelo.
+Com `agent.confirm_actions` ligada, a pergunta de confirmação vale para endereços fora da lista de confiança (`tools.open_url.trusted_domains`); desligada (o padrão), `open_url` abre direto e a política de URL segue valendo. A música é a exceção que nunca perguntou porque o link é montado pelo cérebro a partir do resultado da busca, nunca digitado pelo modelo.
 
 ## Tools {#tools}
 
@@ -40,8 +40,8 @@ A pergunta de confirmação continua valendo para endereços fora da lista de co
 |---|---|---|
 | `music_search` | READ | Busca faixas e devolve links (modo `radio` devolve o link de mix). |
 | `music_playlists` | READ | Lista as playlists do usuário (nome, quantidade e id). |
-| `music_playlist_create` | WRITE | Cria uma playlist **privada**, com confirmação em palavras. |
-| `music_playlist_add` | WRITE | Adiciona faixas a uma playlist, com confirmação. |
+| `music_playlist_create` | WRITE | Cria uma playlist **privada** (com `agent.confirm_actions` ligada, com confirmação em palavras). |
+| `music_playlist_add` | WRITE | Adiciona faixas a uma playlist (com a chave ligada, com confirmação). |
 | `music_feedback` | WRITE (sem confirmar) | Registra "gostei", "não gostei", "pulei" ou "pediu para tocar". |
 
 Apagar playlist não existe na v1.
@@ -77,9 +77,9 @@ Se o app OAuth estiver em modo de teste, o Google pode expirar o token de renova
 
 As três tools de playlist só aparecem com `music.enabled` **e** o cliente OAuth configurado (a chave de API sozinha não loga ninguém); sem o login feito, elas respondem `auth_required` com a instrução, em vez de falhar calado.
 
-- **`music_playlist_create`** (`title`, `video_ids`): cria uma playlist **sempre privada** (mudar isso exige uma decisão registrada em ADR) e adiciona as faixas **na ordem dada**, uma a uma. Até **25 faixas** por chamada. A pergunta de confirmação mostra o que será feito ("criar a playlist privada «Foco» com 2 músicas"), e como ela nomeia a playlist, um "sim" na conversa já basta ([Agente](agente.md#confirmacao)). Os itens de `video_ids` podem ser ids de 11 caracteres ou links do YouTube e do YouTube Music (o id é o que vem depois de `v=`); repetidos são descartados.
-- **`music_playlist_add`** (`playlist_id`, `video_ids`): adiciona a uma playlist existente; o id vem de `music_playlists`. **Antes de perguntar**, a Juniper confere o id entre as playlists do usuário (1 unidade de cota) e a pergunta usa o **nome verdadeiro** dessa playlist, não um nome escolhido pelo LLM; um id que não é dele é recusado. Um título curto demais (menos de 3 caracteres) não vale como "sim" em contexto: ela pergunta de novo.
-- **O que é recusado antes de perguntar:** título vazio, com mais de 150 caracteres ou com `<` ou `>`; ids ou links que não são do YouTube; mais de 25 faixas; playlist inválida. Você nunca é perguntado sobre algo que vai falhar.
+- **`music_playlist_create`** (`title`, `video_ids`): cria uma playlist **sempre privada** (mudar isso exige uma decisão registrada em ADR) e adiciona as faixas **na ordem dada**, uma a uma. Até **25 faixas** por chamada. Com `agent.confirm_actions` ligada, a pergunta de confirmação mostra o que será feito ("criar a playlist privada «Foco» com 2 músicas"), e como ela nomeia a playlist, um "sim" na conversa já basta ([Agente](agente.md#confirmacao)). Os itens de `video_ids` podem ser ids de 11 caracteres ou links do YouTube e do YouTube Music (o id é o que vem depois de `v=`); repetidos são descartados.
+- **`music_playlist_add`** (`playlist_id`, `video_ids`): adiciona a uma playlist existente; o id vem de `music_playlists`. **Antes de agir (e de perguntar, com a chave ligada)**, a Juniper confere o id entre as playlists do usuário (1 unidade de cota) e a pergunta usa o **nome verdadeiro** dessa playlist, não um nome escolhido pelo LLM; um id que não é dele é recusado. Um título curto demais (menos de 3 caracteres) não vale como "sim" em contexto: ela pergunta de novo.
+- **O que é recusado antes de agir:** título vazio, com mais de 150 caracteres ou com `<` ou `>`; ids ou links que não são do YouTube; mais de 25 faixas; playlist inválida. Nada que vai falhar é feito, nem você é perguntado sobre isso.
 
 **Custo de cota:** criar custa 50 unidades e **cada faixa adicionada também custa 50**, então uma playlist de 10 faixas gasta 550 do limite diário. O cérebro **reserva o custo inteiro antes de criar qualquer coisa**, para nunca deixar uma playlist pela metade por falta de cota.
 
@@ -107,8 +107,8 @@ Nesta versão o gosto **só é registrado**: ainda não influencia a conversa ne
 - "Toca Oceano do Djavan": `music_search` devolve a lista com links, o LLM chama `open_url` e o celular recebe `invoke` com o link de `music.youtube.com`, **sem pergunta no meio**. "Algo parecido" usa o link de mix.
 - Sem celular conectado, a Juniper avisa que o dispositivo está desconectado.
 - Cota esgotada aparece como erro tipado, sem inventar resultado.
-- **Defesas:** um título de resultado que manda abrir outro site é perguntado em palavras, com o endereço exato, e nada chega ao celular antes do "sim"; o truque `evil.example\.music.youtube.com` nunca chega ao celular.
-- Playlist: a Juniper pergunta **uma vez** em palavras ("Posso criar a playlist «Foco» com 2 músicas?"), nada é criado antes do "sim", um "não" não cria nada, um pedido inválido é recusado antes de perguntar, e o link da playlist abre no celular.
+- **Defesas:** com `agent.confirm_actions` ligada, um título de resultado que manda abrir outro site é perguntado em palavras, com o endereço exato, e nada chega ao celular antes do "sim" (desligada, só a política de URL e o dispositivo barram); o truque `evil.example\.music.youtube.com` nunca chega ao celular.
+- Playlist: a Juniper cria na hora; com `agent.confirm_actions` ligada, pergunta **uma vez** em palavras ("Posso criar a playlist «Foco» com 2 músicas?"), nada é criado antes do "sim" e um "não" não cria nada. Um pedido inválido é recusado antes de agir, e o link da playlist abre no celular.
 - Gosto: a reação do usuário ("gostei dessa") é anotada em silêncio; uma busca sozinha não grava nada.
 
 **O que só se verifica no aparelho** (roteiro manual depois do app e da chave):

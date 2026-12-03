@@ -30,7 +30,7 @@ A Juniper fala com o Google por uma **conta de serviço**: sem tela de consentim
 
 ### delete_event {#delete-event kind=tool file=brain/tools/google_calendar.py}
 
-`DESTRUCTIVE`. Apaga um evento pelo id, em qualquer agenda que ela gerencia. Irreversível: a confirmação diz em palavras o que será apagado.
+`DESTRUCTIVE`. Apaga um evento pelo id, em qualquer agenda que ela gerencia. Irreversível. Pedido de apagar executa na hora; se o pedido não disser qual evento, a Juniper pergunta qual. Com `agent.confirm_actions` ligada, ela diz em palavras o que será apagado e espera o seu "sim" ([Segurança](seguranca.md#ainda-pergunta)).
 
 ## Quais agendas ela altera e quais só lê {#agendas}
 
@@ -44,10 +44,10 @@ A Juniper fala com o Google por uma **conta de serviço**: sem tela de consentim
 ## O fluxo de conflito {#conflito}
 
 1. O LLM chama `create_event` direto (sem listar antes).
-2. O `precheck` valida a entrada e procura conflitos **antes** de te perguntar qualquer coisa.
+2. O `precheck` valida a entrada e procura conflitos **antes** de criar (e de te perguntar qualquer coisa, se houver pergunta).
 3. Em conflito, o evento **não é criado**: o erro traz nome, horário e, se for apagável, o id. O LLM pergunta pelo nome do compromisso.
 4. Se você concordar, `delete_event` e depois `create_event`.
-5. Sem conflito, a Juniper pergunta "Posso marcar «Dentista», segunda 16h–17h?" e só cria depois do seu "sim" ([confirmação na conversa](agente.md#confirmacao)).
+5. Sem conflito, o evento é criado na hora ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)); a Juniper só pergunta o que falta (que horário? qual dia?). Com `agent.confirm_actions` ligada, ela antes pergunta "Posso marcar «Dentista», segunda 16h–17h?" e só cria depois do seu "sim" ([confirmação na conversa](agente.md#confirmacao)).
 
 Se o conflito estiver na agenda principal e ela só puder ler, a Juniper apenas informa; a decisão é sua. O `run` checa de novo antes de gravar.
 
@@ -66,7 +66,7 @@ O plano gratuito da Groq tem um limite baixo de tokens por minuto, e cada chamad
 | O que | Efeito |
 |---|---|
 | `create_event` já checa conflitos (`precheck`), sem `list_events` antes | Marcar algo cai de ~3 chamadas ao LLM para 2. |
-| `precheck` antes da confirmação | Você nunca confirma algo que vai falhar. |
+| `precheck` antes de agir (e de confirmar) | Nada que vai falhar é criado, nem você confirma algo assim. |
 | Prompt de sistema estável (a hora vai na mensagem do usuário) | O começo do prompt é idêntico em todas as chamadas, o que permite cache no provider. |
 | `llm.groq.reasoning_effort: low` | Menos tokens de raciocínio (cobrados como resposta). |
 | Descrições das tools curtas | Um teste impede que cresçam sem querer. |

@@ -40,16 +40,16 @@ Ambas agem no repositório do **diretório atual**: rode `juniper` dentro do pro
 
 ### git_deploy {#git-deploy kind=tool file=brain/tools/juniper_cmds.py}
 
-`DESTRUCTIVE`, `locality = EXECUTOR`. Parâmetros: `feature_id`, `extra_tasks` (opcional) e `target` (`both`, `develop` ou `stage`). Faz `push`, então **sempre** pede confirmação na conversa, com aviso de irreversível. Só o modo em lote é exposto ao agente: o modo "mensagem" (`git add .` + commit) e o `--hash` ficam apenas no terminal, onde você vê o que acontece.
+`DESTRUCTIVE`, `locality = EXECUTOR`. Parâmetros: `feature_id`, `extra_tasks` (opcional) e `target` (`both`, `develop` ou `stage`). Faz `push`. Pedido de deploy executa na hora; com `agent.confirm_actions` ligada, pede confirmação na conversa, com aviso de irreversível ([Segurança](seguranca.md#ainda-pergunta)). Só o modo em lote é exposto ao agente: o modo "mensagem" (`git add .` + commit) e o `--hash` ficam apenas no terminal, onde você vê o que acontece.
 
-O que ele verifica **antes** de te perguntar:
+O que ele verifica **antes** de agir (e de te perguntar, se a chave estiver ligada):
 
 | Verificação | Resultado |
 |---|---|
 | `feature_id` e `extra_tasks` só com dígitos (`13;rm` e `$(x)` são recusados) | recusa |
 | É um repositório git | recusa |
 | Alterações não commitadas (o deploy troca de branch) | recusa |
-| Existe commit `feature(id)` ou `hotfix(id)` | recusa se não houver: não adianta pedir confirmação para um deploy vazio |
+| Existe commit `feature(id)` ou `hotfix(id)` | recusa se não houver: não há o que publicar, com ou sem confirmação |
 
 ## Sem terminal, sem travar {#sem-terminal}
 

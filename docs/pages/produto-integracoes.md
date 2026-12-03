@@ -11,7 +11,7 @@ tags: produto integrações agenda google calendar música youtube music playlis
 
 A Juniper lê, marca, altera e desmarca compromissos no Google Calendar ([ADR-008](../decisions/ADR-008.md), [ADR-010](../decisions/ADR-010.md)).
 
-- **Marcar:** "marca dentista amanhã às 16h". Ela calcula a data, confere conflitos em todas as agendas e pergunta antes de criar. Se houver algo no horário, conta o que é e pergunta o que fazer.
+- **Marcar:** "marca dentista amanhã às 16h". Ela calcula a data, confere conflitos em todas as agendas e cria na hora (com `agent.confirm_actions` ligada, pergunta antes). Se houver algo no horário, conta o que é e pergunta o que fazer.
 - **Consultar:** "o que tenho na sexta?". Ela conta de forma natural, sem despejar uma lista.
 - **Alterar e desmarcar:** "passa o dentista para as 17h", "desmarca o café de amanhã". Apagar avisa que é irreversível.
 - **Quais agendas:** ela tem uma agenda própria e pode gerenciar as suas agendas que você compartilhar com ela; outras agendas podem ser só lidas, para checar conflitos.
@@ -26,7 +26,7 @@ A Juniper procura músicas pela API oficial do YouTube e toca no **YouTube Music
 
 - **Tocar:** "toca Oceano do Djavan". Ela busca, escolhe a versão oficial e, se o pedido veio do app, abre e dá o play sozinha. De outros canais, manda o link.
 - **Mostrar opções:** "procura músicas do Djavan" devolve uma lista com links.
-- **Playlists:** "cria uma playlist Foco com essas músicas". Ela pergunta uma vez e cria a playlist sempre **privada**. Precisa de um login no Google, feito uma vez.
+- **Playlists:** "cria uma playlist Foco com essas músicas". Ela cria a playlist na hora (com `agent.confirm_actions` ligada, pergunta uma vez antes) e a deixa sempre **privada**. Precisa de um login no Google, feito uma vez.
 - **Gosto musical:** quando você diz "gostei dessa" ou "pula essa", ela anota em silêncio. Por enquanto o gosto só é registrado; ainda não muda as sugestões.
 
 A API do YouTube tem uma cota diária gratuita; a Juniper conta o que gasta e avisa quando acaba, sem inventar resultados. Técnico: [Música](musica.md).

@@ -17,7 +17,9 @@ _SNAKE_CASE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 
 
 class Tier(StrEnum):
-    """Security tier (ADR-006); decides whether the dispatcher asks for confirmation."""
+    """Security tier (ADR-006): audit class and the guards on outside content (ADR-038).
+
+    It asks for confirmation only when ``agent.confirm_actions`` is on."""
 
     READ = "read"
     WRITE = "write"
@@ -52,12 +54,14 @@ class Tool(ABC):
     name: ClassVar[str]
     description: ClassVar[str]
     parameters: ClassVar[dict[str, Any]]
-    # Default WRITE (ADR-006): a tool nobody classified asks for confirmation.
+    # Default WRITE (ADR-006): a tool nobody classified is treated as a write (with
+    # ``agent.confirm_actions`` on it asks for confirmation; ADR-038).
     tier: ClassVar[Tier] = Tier.WRITE
     locality: ClassVar[Locality] = Locality.EXECUTOR
-    # Whether a non-READ tool asks the user before running. Only WRITE tools may opt out, for
-    # things that are the user's own, reversible and auditable (the long-term memory: `juniper
-    # memory list/forget`). DESTRUCTIVE tools always ask (ADR-006).
+    # Whether a non-READ tool asks the user before running, when ``agent.confirm_actions`` is on
+    # (off by default, ADR-038). Only WRITE tools may opt out, for things that are the user's own,
+    # reversible and auditable (the long-term memory: `juniper memory list/forget`). With the
+    # switch on, DESTRUCTIVE tools always ask (ADR-006).
     confirm: ClassVar[bool] = True
     # --- file tools (ADR-033): how a tool takes part in the turn-level defences ---
     # The result is a person's file: the event log keeps only its size and sha256, never the text.

@@ -312,12 +312,18 @@ class Dispatcher:
                 plan.early, plan.decision = early, "precheck_failed"
                 return plan
             call = plan.call = await _canonical(plan.tool, call)
-            asks = tool_cls.tier is not Tier.READ and await _asks(plan.tool, tool_cls, call)
+            # "Pedi, ela faz" (ADR-038): the tier alone no longer parks a call. What still asks
+            # (below) is not about the tier: content from outside, and another channel's device.
+            asks = (
+                settings.agent.confirm_actions
+                and tool_cls.tier is not Tier.READ
+                and await _asks(plan.tool, tool_cls, call)
+            )
             foreign, device, device_id = (False, None, None)
             if self._gateway is not None and tool_cls.asks_outside_origin:
                 foreign, device, device_id = self._gateway.target_for(call.name)
-            if not asks and tool_cls.tier is Tier.READ and foreign:
-                asks = True  # a file read ordered from another channel: the device is named
+            if not asks and foreign:
+                asks = True  # file work ordered from another channel: the device is named
             if not asks and self._tainted and tool_cls.asks_when_tainted:
                 asks = True  # file content could be carried out by this tool
             if asks:
@@ -454,7 +460,9 @@ async def _canonical(tool: Tool, call: ToolCall) -> ToolCall:
 
 
 async def _asks(tool: Tool, tool_cls: type[Tool], call: ToolCall) -> bool:
-    """Whether this call must be confirmed. DESTRUCTIVE always asks; a broken hook asks too."""
+    """Whether this call must be confirmed by tier (``agent.confirm_actions`` on, ADR-038).
+
+    DESTRUCTIVE always asks; a broken hook asks too."""
     if tool_cls.tier is Tier.DESTRUCTIVE:
         return True
     try:

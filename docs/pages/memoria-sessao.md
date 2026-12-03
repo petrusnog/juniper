@@ -51,7 +51,7 @@ Cada sessão guarda `title` e `title_source` (`draft`, `auto` ou `user`; vazios 
 
 ### Ao retomar {#retomar}
 
-Dois cuidados: **a persona não é salva** (vale a atual) e **uma confirmação pendente não volta**. Se a Juniper tinha perguntado "posso apagar?", depois de retomar nada é executado sem um novo "sim" ([ADR-006](../decisions/ADR-006.md)).
+Dois cuidados: **a persona não é salva** (vale a atual) e **uma confirmação pendente não volta**. Se a Juniper tinha perguntado "posso apagar?" (onde ainda há pergunta, veja [Segurança](seguranca.md#ainda-pergunta)), depois de retomar nada é executado sem um novo "sim" ([ADR-006](../decisions/ADR-006.md)).
 
 ## MongoDB {#mongodb}
 

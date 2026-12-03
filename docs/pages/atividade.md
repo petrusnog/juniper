@@ -10,7 +10,7 @@ tags: atividade auditoria log amigável busca utc-3 i18n gettext po pot idiomas 
 
 ## Visão geral {#visao-geral}
 
-O [log técnico](observabilidade.md) diz o que o código fez. O **registro de atividade** diz o que a Juniper fez por você, numa frase: «Pesquisei «Evidências» no YouTube Music», «Abri o link https://…», «Quis usar delete_event em «Dentista», mas deixei pendente até você confirmar». Cada registro guarda também o evento técnico original, na aba **Técnico**, e fica no MongoDB (coleção `activity`) por `activity.retention_days` (90 dias). Os logs legados não mudam ([ADR-035](../decisions/ADR-035.md)).
+O [log técnico](observabilidade.md) diz o que o código fez. O **registro de atividade** diz o que a Juniper fez por você, numa frase: «Pesquisei «Evidências» no YouTube Music», «Abri o link https://…», «Quis usar delete_event em «Dentista», mas deixei pendente até você confirmar» (só nos casos que ainda perguntam: `agent.confirm_actions` ligada, conteúdo de fora, leitura por outro canal). Cada registro guarda também o evento técnico original, na aba **Técnico**, e fica no MongoDB (coleção `activity`) por `activity.retention_days` (90 dias). Os logs legados não mudam ([ADR-035](../decisions/ADR-035.md)).
 
 Sem MongoDB (`memory.session.store: file`) não há registro de atividade; o log técnico segue como sempre.
 
@@ -21,7 +21,7 @@ Sem MongoDB (`memory.session.store: file`) não há registro de atividade; o log
 | Quando | `ts` (UTC, indexado) e `ts_local` (ISO com o deslocamento, por exemplo `2026-11-13T14:32:08.412-03:00`) |
 | Onde | `session`, `turn` (liga os passos de uma mesma mensagem), `run`, `channel`, `voice` |
 | Quem e o quê | `actor` (`user`, `juniper`, `scheduler`, `system`), `category` (música, web, memória, llm…), `action` (`music.play_music`), `severity` |
-| Desfecho | `outcome`: `ok`, `failed`, `pending` (esperando você confirmar), `denied` (você negou) ou `partial` |
+| Desfecho | `outcome`: `ok`, `failed`, `pending` (esperando você confirmar) e `denied` (você negou), que só aparecem onde ainda há pergunta ([Segurança](seguranca.md#ainda-pergunta)), ou `partial` |
 | Técnico | `provider`, `model`, `tokens`, `duration_ms`, `tool`, `tier`, `decision`, `target`, `error_type`, `version`, `commit`, e `raw` (o evento do log, já mascarado) |
 | Texto | `msg_key`, `msg_params`, `locale`, `summary` |
 

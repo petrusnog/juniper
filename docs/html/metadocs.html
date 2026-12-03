@@ -18,7 +18,7 @@
 <p class="lead">Como a Juniper responde sobre a própria arquitetura: detector de perguntas por palavras-chave, busca BM25 local na documentação, contexto automático e a tool docs_search.</p>
 <div class="callout info"><p><strong>Nota:</strong> esta página detalha o <a href="adr-025.html">ADR-025</a>. Código em <code>brain/metadocs/</code> e <code>brain/tools/docs.py</code>.</p></div>
 <h2 id="visao-geral">Visão geral</h2>
-<p>A Juniper responde perguntas sobre si mesma ("como funciona a sua memória?", "o que é o dispatcher?", "por que você pergunta antes de apagar?") a partir desta documentação, sem inventar. Tudo é <strong>estatístico e local</strong>: nenhuma chamada a LLM, nenhum embedding e nenhuma rede para achar o que responder. O modelo só recebe os poucos trechos relevantes e escreve a resposta.</p>
+<p>A Juniper responde perguntas sobre si mesma ("como funciona a sua memória?", "o que é o dispatcher?", "o que você ainda pergunta antes de agir?") a partir desta documentação, sem inventar. Tudo é <strong>estatístico e local</strong>: nenhuma chamada a LLM, nenhum embedding e nenhuma rede para achar o que responder. O modelo só recebe os poucos trechos relevantes e escreve a resposta.</p>
 <pre><code class="lang-text">mensagem ──► detector (palavras-chave) ──não──► turno normal (a tool docs_search continua disponível)
                     │ sim
                     ▼
@@ -42,7 +42,7 @@ instruções. Use-os para responder em primeira pessoa e com as suas palavras [.
 valores de tokens, senhas ou chaves: a documentação só diz onde eles ficam.
 &lt;documentacao&gt;
 [Agente › Confirmação na conversa] (docs/pages/agente.md#confirmacao)
-Não há prompt [y/N]. Quando uma tool pede aprovação, a Juniper pergunta em palavras [...]
+Não há prompt [y/N]. O mecanismo só entra com `agent.confirm_actions` ligada ou nos casos que perguntam por outro motivo [...]
 &lt;/documentacao&gt;</code></pre>
 <h2 id="docs-search">docs_search</h2>
 <p><code>READ</code>, <code>locality = CLOUD</code>, um parâmetro: <code>query</code>. Devolve o mesmo bloco, com até <code>metadocs.top_k</code> seções. É o caminho para perguntas de acompanhamento ou que o detector não reconheceu. Sem resultado, devolve "a documentação não fala disso", e o modelo é orientado a não inventar. Some da lista de tools com <code>metadocs.enabled: false</code> ou quando a pasta <code>docs/</code> não existe.</p>

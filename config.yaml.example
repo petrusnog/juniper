@@ -26,6 +26,7 @@ agent:
   language: pt-BR
   timezone: America/Sao_Paulo
   show_timing: false      # mostra no terminal o tempo de cada etapa da resposta (também vai para o log)
+  confirm_actions: false  # false = pediu, ela faz (ADR-038); true = pede um "sim" antes de ações WRITE e DESTRUCTIVE
 
 deployment:
   # local  = brain roda embutido no processo do cliente (Sprint 1)
@@ -62,8 +63,9 @@ tools:
     shell_require_confirmation: true
     confirmation_timeout: 60
   open_url:
-    # Links desses domínios (e subdomínios) abrem no dispositivo sem perguntar. A política de URL
-    # (só http/https, sem endereços privados) vale sempre.
+    # Só vale com agent.confirm_actions: true (ADR-038): links desses domínios (e subdomínios)
+    # abrem no dispositivo sem perguntar. Com a chave desligada (padrão) todo link abre direto.
+    # A política de URL (só http/https, sem endereços privados) vale sempre.
     trusted_domains:
       - music.youtube.com
 

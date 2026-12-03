@@ -37,7 +37,7 @@ Nem tudo precisa de IA. Comandos que sempre dizem a mesma coisa usam **texto pro
 | Fixa | `tools` | Uma frase e a tabela do que ela sabe fazer. |
 | Fixa | `search`, `deploy` | Mensagens de progresso fixas; os commits listados são dados. |
 | Fixa | `install`, `uninstall` | Cada etapa é uma fala dela. |
-| Confirmações | Na conversa | "Posso apagar esses cinco? É irreversível." e você responde "sim". Sem `[y/N]`. |
+| Confirmações | Na conversa, onde existem | Com `agent.confirm_actions` ligada: "Posso apagar esses cinco? É irreversível." e você responde "sim". Sem `[y/N]`. |
 | Perguntas dos scripts | `_juniper_ask` | Ela pergunta; a resposta é sua, com o seu prefixo. |
 | Erros | Em português | Com o que fazer. |
 | Abertura e despedida do chat | Fixas | "Pode falar, tô te ouvindo" e "Até logo!". |
@@ -70,7 +70,7 @@ Os instaladores em bash têm as mesmas duas constantes. Um teste (`test_shell_an
 
 - **Prefixo só quando há texto.** Se o LLM falha antes de escrever, não sobra uma linha `🌿 JUNIPER:` vazia: o erro vem como fala dela.
 - **Eco do nome é removido.** Se o modelo começar a frase com "Juniper:" ou "🌿 JUNIPER:", o terminal descarta, para não duplicar.
-- **Confirmação é diálogo.** Ela pergunta em palavras, você responde "sim" ou "não", e ela conta o resultado. Funciona igual por voz ([Agente](agente.md#confirmacao)).
+- **Confirmação é diálogo** (onde existe). Ela pergunta em palavras, você responde "sim" ou "não", e ela conta o resultado. Funciona igual por voz ([Agente](agente.md#confirmacao)).
 - **Texto puro.** A fala nunca é interpretada como markup: colchetes e asteriscos aparecem como foram escritos.
 
 ## Fora do padrão (de propósito) {#fora}

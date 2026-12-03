@@ -2,9 +2,10 @@
 
 The brain never opens anything itself. On the server the dispatcher hands the call to the device
 that is connected as an executor (the phone), which applies the same URL policy again and opens
-the link; a link to YouTube Music lands in the YouTube Music app. The call is a WRITE: the user is
-asked with the exact URL, unless the domain is in ``tools.open_url.trusted_domains`` (the URL
-policy of ``url_policy.py`` is never lifted).
+the link; a link to YouTube Music lands in the YouTube Music app. The call is a WRITE. With
+``agent.confirm_actions`` on, the user is asked with the exact URL, unless the domain is in
+``tools.open_url.trusted_domains``; with it off (the default, ADR-038) the link opens at once and
+that list has no effect. The URL policy of ``url_policy.py`` is never lifted.
 
 ``run`` only executes where the brain *is* the user's machine (local mode, no executor): it opens
 the default browser there.

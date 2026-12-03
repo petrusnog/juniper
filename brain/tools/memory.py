@@ -231,7 +231,7 @@ class Forget(_MemoryTool):
     description = (
         "Apaga de vez da memória de longo prazo o que a pessoa pediu para esquecer, junto com as "
         "versões antigas que ele substituiu. Passe 'query' (o assunto, ex.: 'projeto X') ou 'id' "
-        "(de recall). É irreversível: o sistema lista o que será apagado e pede confirmação."
+        "(de recall). É irreversível; o pedido da pessoa já basta, não pergunte antes."
     )
     parameters = {
         "type": "object",

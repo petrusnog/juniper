@@ -59,7 +59,7 @@ Abre o chat de verdade (`cli._chat`) várias vezes, como várias sessões na mes
 | 1 | Você diz "Prefiro ZSH", "Odeio tabulação com espaço" e "O projeto X usa Laravel 11". A Juniper avisa "Guardei 3 coisas sobre você". |
 | 2 (nova) | "Qual shell eu uso?" → ZSH. "Como devo indentar?" → tabulação. "Que framework PHP o projeto X usa?" → Laravel 11 (associação por significado). Só a memória relevante entra no prompt de cada pergunta. |
 | 3 | "Migrei o X para o Laravel 12": a memória nova substitui a antiga, que fica `superseded`. A pergunta seguinte responde Laravel 12. |
-| 4 | "Esquece o projeto X": a Juniper pergunta antes e nada some; depois do "sim", o projeto X some do banco (inclusive a versão antiga). ZSH e tabulação continuam. |
+| 4 | "Esquece o projeto X": a Juniper apaga na hora (com `agent.confirm_actions` ligada, pergunta antes e nada some até o "sim"); o projeto X some do banco (inclusive a versão antiga). ZSH e tabulação continuam. |
 
 **O que é real:** chat, agente, sessão, extração, deduplicação e atualização, filtro de segredos, `VectorStore`, recuperação, injeção no prompt, tools e confirmação. **O que é simulado:** o LLM (regras fixas), o modelo de embeddings (um mapa de conceitos) e o MongoDB (coleção em memória). O teste prova que o encanamento funciona; **não** prova a qualidade do LLM nem do modelo reais.
 
@@ -94,7 +94,7 @@ juniper memory list --all                 # a de Laravel 11 deve estar "supersed
 juniper "que framework o projeto X usa?"  # espera: Laravel 12
 
 # 4. esquecer
-juniper "esquece o que eu disse sobre o projeto X"   # ela lista e pergunta; responda "sim"
+juniper "esquece o que eu disse sobre o projeto X"   # apaga na hora; com agent.confirm_actions ligada, ela lista e pergunta: responda "sim"
 juniper memory list --all                            # nada do projeto X, nem a versão antiga
 juniper "que framework o projeto X usa?"             # espera: não lembra
 ```

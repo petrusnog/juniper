@@ -20,7 +20,7 @@ Texto livre passa pelo filtro de segredos antes de gravar: um segredo nunca é g
 
 ## Registrar por fala {#tool kind=ferramenta file=brain/tools/issues.py}
 
-A tool `report_issue` (WRITE, [com confirmação na conversa](seguranca.md#confirmacao)) vale para frases como «isso é um bug», «anota que você errou a data». A Juniper escreve o título e a descrição com as palavras da pessoa, e o sistema mostra o que vai gravar (*registrar a ocorrência «…» (tipo bug, gravidade alta)*) e espera o «sim».
+A tool `report_issue` (WRITE; com `agent.confirm_actions` ligada, [com confirmação na conversa](seguranca.md#confirmacao)) vale para frases como «isso é um bug», «anota que você errou a data». A Juniper escreve o título e a descrição com as palavras da pessoa, e grava na hora. Com a chave ligada, o sistema mostra antes o que vai gravar (*registrar a ocorrência «…» (tipo bug, gravidade alta)*) e espera o «sim».
 
 - **Quem e onde** vêm do sistema (a conversa, o canal e o usuário da conexão), nunca dos argumentos que o modelo manda.
 - A tool **só cria**. Mudar o estado, a gravidade, anotar ou apagar é do dono, no dashboard: o modelo não limpa o próprio histórico de erros.

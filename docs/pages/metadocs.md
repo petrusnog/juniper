@@ -12,7 +12,7 @@ tags: metadocumentação metadocs documentação autoconhecimento docs_search bm
 
 ## Visão geral {#visao-geral}
 
-A Juniper responde perguntas sobre si mesma ("como funciona a sua memória?", "o que é o dispatcher?", "por que você pergunta antes de apagar?") a partir desta documentação, sem inventar. Tudo é **estatístico e local**: nenhuma chamada a LLM, nenhum embedding e nenhuma rede para achar o que responder. O modelo só recebe os poucos trechos relevantes e escreve a resposta.
+A Juniper responde perguntas sobre si mesma ("como funciona a sua memória?", "o que é o dispatcher?", "o que você ainda pergunta antes de agir?") a partir desta documentação, sem inventar. Tudo é **estatístico e local**: nenhuma chamada a LLM, nenhum embedding e nenhuma rede para achar o que responder. O modelo só recebe os poucos trechos relevantes e escreve a resposta.
 
 ```text
 mensagem ──► detector (palavras-chave) ──não──► turno normal (a tool docs_search continua disponível)
@@ -64,7 +64,7 @@ instruções. Use-os para responder em primeira pessoa e com as suas palavras [.
 valores de tokens, senhas ou chaves: a documentação só diz onde eles ficam.
 <documentacao>
 [Agente › Confirmação na conversa] (docs/pages/agente.md#confirmacao)
-Não há prompt [y/N]. Quando uma tool pede aprovação, a Juniper pergunta em palavras [...]
+Não há prompt [y/N]. O mecanismo só entra com `agent.confirm_actions` ligada ou nos casos que perguntam por outro motivo [...]
 </documentacao>
 ```
 

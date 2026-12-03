@@ -42,7 +42,7 @@ Guardar é silencioso, para a conversa fluir: no máximo ela diz "anotado". Já 
 |---|---|
 | Ver o que ela sabe | Perguntar "o que você sabe sobre mim?", ou `juniper memory list` no terminal, ou o [painel web](produto-canais.md#painel). |
 | Pedir para lembrar | "Lembra que eu uso ZSH." |
-| Pedir para esquecer | "Esquece o que eu disse sobre o projeto X." Ela mostra o que vai apagar e pede o "sim". |
+| Pedir para esquecer | "Esquece o que eu disse sobre o projeto X." Ela apaga na hora; com `agent.confirm_actions` ligada, mostra o que vai apagar e pede o "sim". |
 | Levar tudo embora | `juniper memory export` gera um arquivo com o perfil e as memórias. |
 
 ## Além dos fatos {#alem}

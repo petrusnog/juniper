@@ -62,7 +62,7 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [Agente](pages/agente.md): O loop que decide, chama tools e reavalia: Agent, Dispatcher, Session e a confirmação na conversa.
 - [LLM](pages/llm.md): O contrato LLMProvider, os tipos, os erros, os três providers, o streaming e o LLMRouter com failover.
 - [Tools](pages/tools.md): Como uma tool é definida, registrada e executada: Tool, ToolResult, Tier, Locality e o registry.
-- [Segurança](pages/seguranca.md): Os quatro tiers, a confirmação na conversa, o tratamento de segredos e a regra "conteúdo externo é dado".
+- [Segurança](pages/seguranca.md): Os quatro tiers, o que ainda pergunta antes de agir, a confirmação na conversa, o tratamento de segredos e a regra "conteúdo…
 - [Observabilidade](pages/observabilidade.md): O log técnico (JSONL, um arquivo por dia), `juniper logs`, a captura das requisições HTTP, a rotação diária e a medição de tempo…
 - [Login com MFA](pages/login.md): O login global com segundo fator (TOTP) que vale para todo cliente da Juniper: CLI, Telegram, dashboard e app.
 - [Metadocumentação](pages/metadocs.md): Como a Juniper responde sobre a própria arquitetura: detector de perguntas por palavras-chave, busca BM25 local na documentação…
@@ -96,11 +96,11 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-001](decisions/ADR-001.md): Idioma, Providers de LLM e Camada HMI (Aprovado) · `architecture`, `contribuindo`, `produto-llm`
 - [ADR-002](decisions/ADR-002.md): Schema de Tools (Aprovado) · `architecture`, `contribuindo`, `llm`, `produto-ferramentas`, `tools`
 - [ADR-003](decisions/ADR-003.md): Configuração (Aprovado) · `architecture`, `configuracao`, `contribuindo`, `integracoes-producao`, `memoria-sessao`
-- [ADR-006](decisions/ADR-006.md): Política de Segurança para Execução de Comandos (Aprovado) · `architecture`, `contribuindo`, `memoria-sessao`, `produto-ferramentas`, `produto-integracoes`, `seguranca`, `tools`
+- [ADR-006](decisions/ADR-006.md): Política de Segurança para Execução de Comandos () · `architecture`, `contribuindo`, `memoria-sessao`, `produto-ferramentas`, `produto-integracoes`, `seguranca`, `tools`
 - [ADR-007](decisions/ADR-007.md): Arquitetura de Deployment (Aprovado) · `agente`, `architecture`, `contribuindo`, `produto`, `seguranca`, `tools`
 - [ADR-008](decisions/ADR-008.md): Integração com Google Calendar (primeira tool real) (Proposto) · `google-calendar`, `integracoes-producao`, `produto-integracoes`
 - [ADR-009](decisions/ADR-009.md): DeepInfra como provider principal e nova ordem do failover (Aceito) · `architecture`, `contribuindo`, `integracoes-producao`, `llm`, `produto-llm`
-- [ADR-010](decisions/ADR-010.md): Gerenciamento completo da agenda do usuário (Aceito) · `agente`, `architecture`, `contribuindo`, `desktop`, `google-calendar`, `integracoes-producao`, `integrar-cliente`, `mobile`, `produto-ferramentas`, `produto-integracoes`, `produto`, `protocolo`, `seguranca`, `servidor`, `voz-audio`
+- [ADR-010](decisions/ADR-010.md): Gerenciamento completo da agenda do usuário () · `agente`, `architecture`, `contribuindo`, `desktop`, `google-calendar`, `integracoes-producao`, `integrar-cliente`, `mobile`, `produto-ferramentas`, `produto-integracoes`, `produto`, `protocolo`, `seguranca`, `servidor`, `voz-audio`
 - [ADR-011](decisions/ADR-011.md): Arquitetura de Memória (Proposto) · `memoria-longo-prazo`, `memoria-sessao`, `memoria`, `produto-memoria`
 - [ADR-012](decisions/ADR-012.md): Protocolo cliente ↔ brain (Proposto) · `architecture`, `contribuindo`, `integrar-cliente`, `observabilidade`, `produto-canais`, `protocolo`, `seguranca`, `servidor`, `vazamentos`
 - [ADR-013](decisions/ADR-013.md): Deploy e infraestrutura de produção (Proposto) · `contribuindo`, `deploy-continuo`, `deploy-vps`, `integracoes-producao`, `mobile`, `producao`, `produto-privacidade`, `produto`, `protocolo`, `seguranca`
@@ -127,3 +127,4 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-034](decisions/ADR-034.md): STT V2: wake word «Juniper», identidade por voz, transcrição com contexto e fala dentro do orçamento () · `configuracao`, `voz-audio`, `voz-avaliacao`
 - [ADR-035](decisions/ADR-035.md): Observabilidade V2: registro de atividade pesquisável e textos internacionalizáveis (Aceito) · `atividade`, `observabilidade`
 - [ADR-036](decisions/ADR-036.md): Título das conversas: a Juniper nomeia, o usuário renomeia, todos os clientes mostram (Aceito) · `titulos`
+- [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`

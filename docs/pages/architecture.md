@@ -46,7 +46,7 @@ Leia de cima para baixo: o pedido desce pelas camadas até o mundo real, e a res
   <div class="lgap">↓ ↑</div>
   <div class="layer"><div class="lname"><b>3 · Cérebro</b><small>Decide o que fazer: brain/core/.</small></div><div class="lblocks">
     <div class="blk done"><b>Agent</b><small>decide → chama tool → reavalia</small></div>
-    <div class="blk done"><b>Dispatcher</b><small>acha a tool, checa o tier, pede confirmação</small></div>
+    <div class="blk done"><b>Dispatcher</b><small>acha a tool, checa o tier e as travas, executa (pergunta só onde ainda é preciso)</small></div>
     <div class="blk done"><b>Session</b><small>persona + histórico</small></div>
     <div class="blk done"><b>Consent</b><small>entende o "sim" da conversa</small></div></div></div>
   <div class="lgap">↓ pede · devolve ↑</div>
@@ -89,18 +89,18 @@ Exemplo: no app, você escreve *"amanhã quero uma ida ao dentista, às 16h"*.
 | 3 | O agente monta o pedido: persona, perfil, memórias relevantes, a hora atual, o canal do pedido e a lista de tools. | [Agente](agente.md#ciclo), [Memória](memoria.md) |
 | 4 | O [LLMRouter](llm.md#llmrouter) envia ao primeiro provedor da fila; se ele falhar antes de responder, tenta o próximo. | [LLM](llm.md) |
 | 5 | O modelo pede `create_event` com título e horário resolvidos. | [Tools](tools.md) |
-| 6 | O [Dispatcher](agente.md#dispatcher) acha a tool; o `precheck` consulta o Google Calendar **antes** de perguntar qualquer coisa. | [Agenda Google](google-calendar.md) |
-| 7 | Sem conflito, a Juniper pergunta "Posso marcar «Dentista», segunda 16h–17h?"; a pergunta chega como `chat.token` e o turno termina com `chat.end`. | [Confirmação](agente.md#confirmacao) |
-| 8 | O seu "sim" é o próximo `chat.send`; `consent.py` o interpreta e o evento é criado. | Cérebro |
+| 6 | O [Dispatcher](agente.md#dispatcher) acha a tool; o `precheck` consulta o Google Calendar **antes** de agir (e de perguntar qualquer coisa). | [Agenda Google](google-calendar.md) |
+| 7 | Sem conflito, o evento é criado na hora ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)). **Só com `agent.confirm_actions` ligada** a Juniper pergunta "Posso marcar «Dentista», segunda 16h–17h?"; a pergunta chega como `chat.token` e o turno termina com `chat.end`. | [Confirmação](agente.md#confirmacao) |
+| 8 | *(Só com a chave ligada.)* O seu "sim" é o próximo `chat.send`; `consent.py` o interpreta e o evento é criado. | Cérebro |
 | 9 | Tudo vai para o [log](observabilidade.md), a conversa é salva e, em segundo plano, o que vale lembrar vai para a [memória de longo prazo](memoria-longo-prazo.md#extracao). | Transversal |
 
 ## Regras que mantêm tudo simples {#regras}
 
 1. **O cérebro não conhece as interfaces.** `brain/core/` nunca importa de `brain/clients/`. Por isso a mesma Juniper serve todos os clientes ([ADR-007](../decisions/ADR-007.md)).
-2. **Cliente fino.** Nenhum cliente tem lógica de agente nem acesso ao MongoDB; histórico e confirmação pendente vivem no servidor ([ADR-012](../decisions/ADR-012.md)).
+2. **Cliente fino.** Nenhum cliente tem lógica de agente nem acesso ao MongoDB; histórico e confirmação pendente (quando existe) vivem no servidor ([ADR-012](../decisions/ADR-012.md)).
 3. **Providers são trocáveis.** O cérebro fala com um `LLMProvider`, nunca com um provedor específico ([ADR-001](../decisions/ADR-001.md), [ADR-009](../decisions/ADR-009.md)).
 4. **Tool nova = arquivo novo.** Cada capacidade é um plugin que se registra sozinho ([Tools](tools.md), [ADR-002](../decisions/ADR-002.md)).
-5. **Perigo exige permissão.** Ler é livre; alterar pede um "sim" na conversa; destruir também, com aviso; o proibido nunca executa ([Segurança](seguranca.md), [ADR-006](../decisions/ADR-006.md), [ADR-010](../decisions/ADR-010.md)).
+5. **Pediu, ela faz; o perigoso tem trava.** Ler e agir no que você pediu acontece na hora; o proibido nunca executa, a tool confere antes de agir e o conteúdo de fora ainda pede um "sim" (a chave `agent.confirm_actions` devolve a pergunta a toda ação) ([Segurança](seguranca.md), [ADR-006](../decisions/ADR-006.md), [ADR-010](../decisions/ADR-010.md), [ADR-038](../decisions/ADR-038.md)).
 6. **Um só ponto de configuração.** Tudo vem de `brain.config.settings` ([Configuração](configuracao.md), [ADR-003](../decisions/ADR-003.md)).
 7. **Falha esperada é resultado tipado**, nunca exceção que derruba a conexão ou o servidor.
 8. **Shell é interface, Python é cérebro.** O `shell/` só orquestra os comandos legados; a lógica vive em `brain/`.

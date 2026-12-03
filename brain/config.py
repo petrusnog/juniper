@@ -118,6 +118,10 @@ class AgentSettings(BaseModel):
     # Mostra no terminal quanto cada etapa de cada resposta levou (memória, LLM, ferramentas).
     # Os tempos vão para o log estruturado de qualquer jeito (evento `timing`).
     show_timing: bool = False
+    # Pedir um "sim" antes de ações WRITE e DESTRUCTIVE (ADR-006, ADR-010). Desligado (ADR-038):
+    # pediu, ela faz. Continuam valendo a tool FORBIDDEN, o precheck, o conteúdo lido de fora e a
+    # leitura pedida por outro canal. Ligar devolve o comportamento antigo, para todas as tools.
+    confirm_actions: bool = False
 
     @field_validator("timezone")
     @classmethod

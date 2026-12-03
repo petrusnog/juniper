@@ -12,7 +12,7 @@ tags: desktop electron windows executor arquivos fs_list fs_read fs_write fs_tra
 
 ## Visão geral {#visao-geral}
 
-O desktop é um cliente **fino** como o [app mobile](mobile.md): captura a entrada, mostra a saída e cumpre as ordens do cérebro como [executor](executor.md). Não tem lógica de agente, não toca no MongoDB e a confirmação de ações é conversa, interpretada no cérebro ([ADR-010](../decisions/ADR-010.md)); o "sim" é uma mensagem comum.
+O desktop é um cliente **fino** como o [app mobile](mobile.md): captura a entrada, mostra a saída e cumpre as ordens do cérebro como [executor](executor.md). Não tem lógica de agente, não toca no MongoDB e a confirmação, onde existe, é conversa, interpretada no cérebro ([ADR-010](../decisions/ADR-010.md), [ADR-038](../decisions/ADR-038.md)); o "sim" é uma mensagem comum.
 
 Para a web, o cérebro continua lendo pelas suas tools (`web_search`, `web_fetch`, `learn_topic`, [ADR-031](../decisions/ADR-031.md)). O desktop só **mostra**: o `open_url` abre a URL no navegador padrão. Não há navegador embutido nem automação de página.
 
@@ -58,7 +58,7 @@ Aplica a mesma [política de URL](executor.md#politica-url) do cérebro e do cel
 | `fs_replace` | `DESTRUCTIVE` | substitui; o original vai antes para a Lixeira |
 | `fs_trash` | `DESTRUCTIVE` | Lixeira; pasta só com `recursive` e até 200 itens |
 
-As tools são declaradas no cérebro (`brain/tools/files.py`): o schema e o tier vêm de lá, e o servidor só aceita `fs_*` de um desktop com a capacidade `fs`, com o mesmo tier. Do lado do cérebro, o texto lido volta em `<conteudo_arquivo>` (dado, não instrução), não vai para o log (só tamanho e `sha256`), contamina a conversa (depois de ler, `web_fetch`, `web_search`, `open_url` e a busca de música pedem confirmação, e a memória e o gosto musical recusam guardar) e segredos detectados não são devolvidos. Um turno que não veio do desktop pede confirmação com o nome do PC, mesmo para ler, e a ação aprovada só vai para esse PC. O *wire log* dos provedores de LLM também omite o texto dos arquivos. Veja o [ADR-033](../decisions/ADR-033.md) §4.
+As tools são declaradas no cérebro (`brain/tools/files.py`): o schema e o tier vêm de lá, e o servidor só aceita `fs_*` de um desktop com a capacidade `fs`, com o mesmo tier. Do lado do cérebro, o texto lido volta em `<conteudo_arquivo>` (dado, não instrução), não vai para o log (só tamanho e `sha256`), contamina a conversa (depois de ler, `web_fetch`, `web_search`, `open_url` e a busca de música pedem confirmação, e a memória e o gosto musical recusam guardar) e segredos detectados não são devolvidos. Um turno que não veio do desktop pede confirmação com o nome do PC, mesmo para ler (e mesmo com `agent.confirm_actions` desligada), e a ação aprovada só vai para esse PC. O *wire log* dos provedores de LLM também omite o texto dos arquivos. Veja o [ADR-033](../decisions/ADR-033.md) §4.
 
 ### Política de caminhos {#caminhos file=desktop/src/core/policy/paths.ts}
 
@@ -104,7 +104,7 @@ Em **outro PC**, copie o `juniper-signing.cer` (só a parte pública) e rode `de
 - Só links simbólicos e junções contam como «atalho» (`lstat`); outros *reparse points* (OneDrive, WSL) não são detectados, mas um caminho real diferente ainda barra as alterações.
 - A leitura por *hard link* e a cópia de um arquivo com vários nomes não são bloqueadas; só alterar, mover e apagar são.
 - O botão «pausar arquivos» volta a «ligado» quando o app reinicia, e o `activity.log` não tem rotação.
-- Um «sim» pode cobrir mais de cinco ações destrutivas se elas vierem em mensagens diferentes do modelo no mesmo turno (o teto é por mensagem).
+- Com `agent.confirm_actions` ligada, um «sim» pode cobrir mais de cinco ações destrutivas se elas vierem em mensagens diferentes do modelo no mesmo turno (o teto é por mensagem).
 
 ## Para saber mais {#para-saber-mais}
 

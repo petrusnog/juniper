@@ -22,7 +22,7 @@ O comando `juniper` abre uma conversa no terminal do computador. A resposta apar
 
 ## Telegram {#telegram}
 
-Um bot do Telegram leva as suas mensagens ao cérebro. Ele só responde a quem está numa **lista de permissão** (por padrão, ninguém), só em conversa privada, e só entende texto. A resposta chega inteira (o Telegram não mostra o texto aparecendo aos poucos), e as confirmações funcionam igual: um "sim" na mensagem seguinte. Há um limite de mensagens por minuto e a opção de apagar as mensagens depois de algumas horas. As mensagens passam pelos servidores do Telegram, sem criptografia de ponta a ponta ([ADR-016](../decisions/ADR-016.md)). Técnico: [Bot do Telegram](telegram.md).
+Um bot do Telegram leva as suas mensagens ao cérebro. Ele só responde a quem está numa **lista de permissão** (por padrão, ninguém), só em conversa privada, e só entende texto. A resposta chega inteira (o Telegram não mostra o texto aparecendo aos poucos), e as confirmações, onde existem, funcionam igual: um "sim" na mensagem seguinte. Há um limite de mensagens por minuto e a opção de apagar as mensagens depois de algumas horas. As mensagens passam pelos servidores do Telegram, sem criptografia de ponta a ponta ([ADR-016](../decisions/ADR-016.md)). Técnico: [Bot do Telegram](telegram.md).
 
 ## App Android {#app}
 
@@ -39,7 +39,7 @@ Um painel no navegador mostra o que a Juniper sabe e sente: as memórias e as le
 
 ## Em todos os canais {#todos}
 
-- A **permissão** é sempre um "sim" na conversa ([Ferramentas e permissões](produto-ferramentas.md)).
+- A **permissão**, quando há (opção `agent.confirm_actions` ligada, conteúdo de fora), é sempre um "sim" na conversa ([Ferramentas e permissões](produto-ferramentas.md)).
 - Se a conexão cair no meio de uma resposta, o cérebro termina a resposta e a guarda; ao reconectar, ela aparece.
 - Sem conexão, o canal avisa que a Juniper está indisponível e não acumula mensagens para enviar depois.
 - A Juniper sabe por onde o pedido chegou: no celular ela abre a música; no terminal ou no Telegram, manda o link.

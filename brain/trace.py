@@ -53,7 +53,7 @@ def _ms(value: object) -> str:
 
 
 _DECISIONS: Final = {
-    "auto": "executei direto, porque essa ferramenta não precisa de confirmação",
+    "auto": "executei direto, sem pedir confirmação",
     "confirmed": "executei porque você confirmou",
     "confirmed_in_context": "executei porque você já tinha dito sim a uma pergunta que citava isso",
     "pending": "NÃO executei: a ação ficou pendente até você confirmar na conversa",
