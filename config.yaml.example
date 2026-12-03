@@ -26,6 +26,7 @@ agent:
   language: pt-BR
   timezone: America/Sao_Paulo
   show_timing: false      # mostra no terminal o tempo de cada etapa da resposta (também vai para o log)
+  confirm_actions: false  # false = pediu, ela faz (ADR-038); true = pede um "sim" antes de ações WRITE e DESTRUCTIVE
 
 deployment:
   # local  = brain roda embutido no processo do cliente (Sprint 1)

@@ -368,7 +368,7 @@ class MusicPlaylistCreate(_PlaylistTool):
     description = (
         "Cria uma playlist PRIVADA no YouTube Music da pessoa, com as músicas dadas. Primeiro "
         "use music_search para achar as músicas e junte os links ou ids (no máximo "
-        f"{MAX_TRACKS_PER_CALL}). Pede confirmação: diga o nome e quantas músicas serão."
+        f"{MAX_TRACKS_PER_CALL}). O pedido da pessoa já basta: diga depois o nome e quantas músicas entraram."
     )
     parameters = {
         "type": "object",
@@ -443,8 +443,8 @@ class MusicPlaylistAdd(_PlaylistTool):
     name = "music_playlist_add"
     description = (
         "Adiciona músicas a uma playlist que a pessoa já tem no YouTube Music. Use "
-        "music_playlists para achar o id da playlist e music_search para as músicas. Pede "
-        f"confirmação (no máximo {MAX_TRACKS_PER_CALL} músicas por vez)."
+        "music_playlists para achar o id da playlist e music_search para as músicas "
+        f"(no máximo {MAX_TRACKS_PER_CALL} músicas por vez)."
     )
     parameters = {
         "type": "object",

@@ -32,6 +32,16 @@ def _isolated_sessions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _confirming_actions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tests exercise the confirmation machinery (tiers, ``consent``, the pending batch).
+
+    The product default is "pediu, ela faz" (ADR-038, ``agent.confirm_actions: false``); the tests
+    that cover it set ``confirm_actions`` to ``False`` themselves.
+    """
+    monkeypatch.setattr(settings.agent, "confirm_actions", True)
+
+
+@pytest.fixture(autouse=True)
 def _local_deployment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests start in `local` mode, whatever the developer's own config.yaml says.
 

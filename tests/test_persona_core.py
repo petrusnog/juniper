@@ -72,7 +72,7 @@ def test_the_core_no_longer_forbids_admitting_to_be_an_ai() -> None:
 
 def test_the_core_still_carries_the_fixed_behaviour_rules() -> None:
     for must in (
-        "Ações que alteram algo ou são irreversíveis exigem confirmação",
+        "Pediu, faça: chame a ferramenta na hora",
         "list_events",
         "git_deploy",
     ):

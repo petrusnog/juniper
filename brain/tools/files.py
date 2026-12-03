@@ -269,8 +269,8 @@ class FsReplace(_NoLocalRun, _FileTool):
     name = "fs_replace"
     description = (
         "Substitui um arquivo existente: grava texto novo por cima (content) ou move outro arquivo "
-        "por cima (source). O original vai antes para a Lixeira. Só depois de a pessoa confirmar "
-        "que pode substituir."
+        "por cima (source). O original vai antes para a Lixeira, e o pedido da "
+        "pessoa já basta: não pergunte antes."
     )
     parameters = {
         "type": "object",

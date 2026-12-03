@@ -312,7 +312,13 @@ class Dispatcher:
                 plan.early, plan.decision = early, "precheck_failed"
                 return plan
             call = plan.call = await _canonical(plan.tool, call)
-            asks = tool_cls.tier is not Tier.READ and await _asks(plan.tool, tool_cls, call)
+            # "Pedi, ela faz" (ADR-038): the tier alone no longer parks a call. What still asks
+            # (below) is not about the tier: content from outside, and a device named by another channel.
+            asks = (
+                settings.agent.confirm_actions
+                and tool_cls.tier is not Tier.READ
+                and await _asks(plan.tool, tool_cls, call)
+            )
             foreign, device, device_id = (False, None, None)
             if self._gateway is not None and tool_cls.asks_outside_origin:
                 foreign, device, device_id = self._gateway.target_for(call.name)
