@@ -368,7 +368,8 @@ class MusicPlaylistCreate(_PlaylistTool):
     description = (
         "Cria uma playlist PRIVADA no YouTube Music da pessoa, com as músicas dadas. Primeiro "
         "use music_search para achar as músicas e junte os links ou ids (no máximo "
-        f"{MAX_TRACKS_PER_CALL}). O pedido da pessoa já basta: diga depois o nome e quantas músicas entraram."
+        f"{MAX_TRACKS_PER_CALL}). O pedido da pessoa já basta: diga depois o nome e quantas "
+        "músicas entraram."
     )
     parameters = {
         "type": "object",

@@ -313,7 +313,7 @@ class Dispatcher:
                 return plan
             call = plan.call = await _canonical(plan.tool, call)
             # "Pedi, ela faz" (ADR-038): the tier alone no longer parks a call. What still asks
-            # (below) is not about the tier: content from outside, and a device named by another channel.
+            # (below) is not about the tier: content from outside, and another channel's device.
             asks = (
                 settings.agent.confirm_actions
                 and tool_cls.tier is not Tier.READ
