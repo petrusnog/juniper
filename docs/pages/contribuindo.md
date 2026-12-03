@@ -36,7 +36,7 @@ Estas regras só mudam com um ADR novo ([Decisões](adr.html)). Um PR que as que
 |---|---|---|
 | 1 | **O núcleo não depende dos clientes:** `brain/core` nunca importa `brain/clients`. | [ADR-007](../decisions/ADR-007.md) |
 | 2 | **Cliente fino:** captura entrada e mostra saída. Sem lógica de agente, sem acesso ao MongoDB. | [ADR-012](../decisions/ADR-012.md) |
-| 3 | **Confirmação é conversa**, interpretada por `brain/core/consent.py`, nunca pelo LLM nem pelo cliente. Uma confirmação pendente **não sobrevive** a retomada, queda ou troca de conexão. | [ADR-010](../decisions/ADR-010.md), [ADR-012](../decisions/ADR-012.md) |
+| 3 | **Confirmação é conversa** (onde existe: o padrão é «pediu, ela faz»), interpretada por `brain/core/consent.py`, nunca pelo LLM nem pelo cliente. Uma confirmação pendente **não sobrevive** a retomada, queda ou troca de conexão. | [ADR-010](../decisions/ADR-010.md), [ADR-012](../decisions/ADR-012.md), [ADR-038](../decisions/ADR-038.md) |
 | 4 | **Tools** seguem o schema, têm tier `READ`/`WRITE`/`DESTRUCTIVE`/`FORBIDDEN` e a política de segurança. Tool que roda no dispositivo tem `locality = EXECUTOR`; o cérebro não escala tier e o cliente revalida tudo. Tool desconhecida do servidor tem piso `WRITE`. | [ADR-002](../decisions/ADR-002.md), [ADR-006](../decisions/ADR-006.md), [ADR-014](../decisions/ADR-014.md) |
 | 5 | **Protocolo:** mudanças compatíveis não mudam `protocol_version`; o schema gerado (`docs/protocol/schema.json`) tem de estar em dia. | [ADR-012](../decisions/ADR-012.md) |
 | 6 | **Segredos** só em `.env`, GitHub Secrets ou arquivos montados; nunca em código, imagem ou log. | [ADR-003](../decisions/ADR-003.md) |

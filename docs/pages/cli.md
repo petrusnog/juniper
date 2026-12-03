@@ -10,7 +10,7 @@ tags: juniper comando terminal chat repl provider resume memory tools docs insta
 
 ## Visão geral {#visao-geral}
 
-O CLI é o cliente de terminal da Juniper: um cliente **fino** que lê o que você digita, mostra a resposta chegando token a token e deixa a confirmação de ações acontecer na conversa. Toda a lógica continua em `brain/core`. Arquivo: `brain/clients/cli.py` (Typer + Rich). Por padrão o cérebro roda dentro do mesmo processo (`deployment.mode: local`); no modo `server` o CLI fala com o brain remoto ([Modo server](#server), [Servidor WebSocket](servidor.md), [API WebSocket](protocolo.md)).
+O CLI é o cliente de terminal da Juniper: um cliente **fino** que lê o que você digita, mostra a resposta chegando token a token e deixa a confirmação, quando há, acontecer na conversa. Toda a lógica continua em `brain/core`. Arquivo: `brain/clients/cli.py` (Typer + Rich). Por padrão o cérebro roda dentro do mesmo processo (`deployment.mode: local`); no modo `server` o CLI fala com o brain remoto ([Modo server](#server), [Servidor WebSocket](servidor.md), [API WebSocket](protocolo.md)).
 
 Tudo que o terminal diz segue o padrão de [Voz no terminal](voz.md).
 
@@ -83,7 +83,7 @@ No ambiente Docker de desenvolvimento ([Primeiros passos](primeiros-passos.md#te
 | `Printer` | Imprime cada token assim que chega, sem interpretar colchetes como markup do Rich (uma resposta com `[bold]` sai literal). |
 | `LineReader` | Lê o teclado numa thread, sem travar o event loop. |
 | `friendly_error` | Traduz falhas do LLM em instruções em PT-BR. |
-| Confirmações | Sem prompt: a Juniper pergunta em palavras e o seu "sim" é interpretado pelo sistema ([Agente](agente.md#confirmacao)). |
+| Confirmações | Sem prompt. As ações executam direto ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)); onde ainda há pergunta (`agent.confirm_actions` ligada, conteúdo de fora, leitura por outro canal), ela vem em palavras e o seu "sim" é interpretado pelo sistema ([Agente](agente.md#confirmacao)). |
 
 ## Erros em português {#erros}
 

@@ -16,7 +16,7 @@ O app é um **cliente fino** ([Arquitetura](architecture.md#regras)): captura en
 
 | Aba | O que faz |
 |---|---|
-| **Texto** | Lista de conversas **pelo título** (e renomear, [Título das conversas](titulos.md)), retomar, nova conversa, resposta em *streaming*, cancelar. O "sim" de uma confirmação é uma mensagem comum ([Agente](agente.md#confirmacao)). |
+| **Texto** | Lista de conversas **pelo título** (e renomear, [Título das conversas](titulos.md)), retomar, nova conversa, resposta em *streaming*, cancelar. O "sim" de uma confirmação (quando há) é uma mensagem comum ([Agente](agente.md#confirmacao)). |
 | **Voz** | Uma conversa contínua: o microfone fica aberto, a Juniper entende, responde e fala, com legenda e interrupção ([Voz por áudio](voz-audio.md)). |
 
 ## Decisões {#decisoes}
@@ -89,9 +89,9 @@ O app é um **cliente fino** ([Arquitetura](architecture.md#regras)): captura en
 Os testes Jest provam a lógica (conexão, conversas, política de URL, voz com áudio falso). Áudio real, serviço em primeiro plano, autoplay e o comportamento do Android só se verificam no aparelho:
 
 1. **Conexão:** abrir o app → «Conectada». Cortar a rede → «sem conexão»; religar → volta sozinho. Credencial errada → «o servidor recusou o token».
-2. **Texto:** mandar uma mensagem e ver a resposta chegar aos poucos; «Parar» no meio; retomar uma conversa antiga e começar uma nova; pedir algo que exige confirmação e responder «sim».
+2. **Texto:** mandar uma mensagem e ver a resposta chegar aos poucos; «Parar» no meio; retomar uma conversa antiga e começar uma nova; pedir algo que ainda exige confirmação (com `agent.confirm_actions` ligada, ou depois de ler conteúdo de fora) e responder «sim».
 3. **Música:** «toca Oceano do Djavan» → o YouTube Music abre e toca sozinho (ou a Juniper diz que está pronta para tocar). Pedir um endereço proibido («abre file:///etc/passwd») e ver que nada abre.
-4. **Voz:** «que horas são» com legenda; falar por cima dela (com fone); «silêncio»; apagar a tela e continuar; «tchau, Juniper», o botão da notificação e um minuto em silêncio; pedir uma playlist e responder «sim»; com e sem fone.
+4. **Voz:** «que horas são» com legenda; falar por cima dela (com fone); «silêncio»; apagar a tela e continuar; «tchau, Juniper», o botão da notificação e um minuto em silêncio; pedir uma playlist (com a chave ligada, responder «sim»); com e sem fone.
 5. **Falhas:** servidor parado no meio de uma conversa; trocar de rede (Wi-Fi ↔ dados); fechar o app e abrir de novo (retoma a última conversa); cérebro sem a chave da Groq ou sem o orçamento do Google (voz do aparelho assume).
 6. **Atualização:** publicar uma versão com código maior e ver a faixa «Nova versão» ao abrir; tocar em Atualizar, permitir «instalar apps desconhecidos», confirmar e conferir a versão em Configurar; com a VPN desligada, «Buscar atualizações» deve falhar sem travar o app.
 

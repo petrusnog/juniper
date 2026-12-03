@@ -31,15 +31,15 @@ Exemplo: você escreve *"amanhã quero uma ida ao dentista, às 16h"*.
 2. **O cérebro monta o contexto.** Junta a sua mensagem com a data e a hora de agora (é isso que faz "amanhã" virar uma data), o que ela sabe sobre você e a lista de ferramentas disponíveis.
 3. **O modelo de linguagem pensa.** Ele lê tudo e conclui que precisa da ferramenta de agenda, com o título "Dentista" e o horário já calculado.
 4. **A ferramenta checa antes de agir.** A agenda confere se há conflito às 16h. Se houver, a Juniper conta e pergunta o que você quer fazer.
-5. **A Juniper pede permissão.** Criar um evento altera a sua agenda, então ela pergunta em palavras: *"Posso marcar «Dentista», segunda das 16h às 17h?"*.
-6. **Você responde "sim"** e o evento é criado. A resposta chega aos poucos, palavra por palavra, como alguém digitando.
+5. **A Juniper age.** Pediu, ela faz: se o horário está livre, o evento é criado na hora, e ela só pergunta o que falta (*"que horas?"*). Quem liga `agent.confirm_actions` recebe antes uma pergunta em palavras: *"Posso marcar «Dentista», segunda das 16h às 17h?"*.
+6. **Ela conta o resultado** (ou, com a opção ligada, espera o seu "sim") e o evento fica na agenda. A resposta chega aos poucos, palavra por palavra, como alguém digitando.
 7. **Ela anota e lembra.** A conversa é salva e, em segundo plano, o que vale lembrar para o futuro vai para a memória.
 
 Se o pedido não precisa de ferramenta ("como foi o seu dia?"), os passos 4 a 6 simplesmente não acontecem. Se precisa de várias ("vê minha agenda de amanhã e desmarca o que estiver depois das 18h"), ela repete o ciclo pensar → agir → reavaliar algumas vezes, com um limite para não ficar em círculos.
 
 ## Ela age, mas pede licença {#licenca}
 
-A Juniper divide o que pode fazer em níveis de risco. Consultar algo (ler a agenda, buscar uma música) acontece direto. Alterar algo (criar um evento, criar uma playlist) só acontece depois de um "sim" seu. Destruir algo (apagar um evento) também pede, com o aviso de que não dá para desfazer. E algumas coisas são proibidas e nunca acontecem. A permissão é dada **na própria conversa**, sem botões: um "sim" claro executa, e qualquer dúvida ("sim, mas só o primeiro") cancela. Os detalhes estão em [Ferramentas e permissões](produto-ferramentas.md).
+A Juniper divide o que pode fazer em níveis de risco. Consultar algo (ler a agenda, buscar uma música) acontece direto. Alterar ou destruir algo (criar um evento, apagar um compromisso) também acontece direto quando você pede ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)). Algumas coisas são proibidas e nunca acontecem, e o que veio de conteúdo de fora ainda pede o seu "sim". Com a opção `agent.confirm_actions` ligada, alterar pede um "sim" e destruir também, com o aviso de que não dá para desfazer. A permissão, quando existe, é dada **na própria conversa**, sem botões: um "sim" claro executa, e qualquer dúvida ("sim, mas só o primeiro") cancela. Os detalhes estão em [Ferramentas e permissões](produto-ferramentas.md).
 
 ## Personalidade {#personalidade}
 
@@ -47,7 +47,7 @@ A Juniper tem um jeito próprio: fala português do dia a dia, em frases corrida
 
 ## Ela sabe explicar como funciona {#autoconhecimento}
 
-Pergunte "como funciona a sua memória?" ou "por que você pede permissão antes de apagar?" e a Juniper responde com base nesta própria documentação. Ela reconhece a pergunta por palavras-chave e busca os trechos certos no próprio servidor, sem gastar uma chamada extra ao modelo, e nunca revela senhas ou chaves: a documentação só diz onde elas ficam ([Metadocumentação](metadocs.md), [ADR-025](../decisions/ADR-025.md)).
+Pergunte "como funciona a sua memória?" ou "o que ela ainda pergunta antes de agir?" e a Juniper responde com base nesta própria documentação. Ela reconhece a pergunta por palavras-chave e busca os trechos certos no próprio servidor, sem gastar uma chamada extra ao modelo, e nunca revela senhas ou chaves: a documentação só diz onde elas ficam ([Metadocumentação](metadocs.md), [ADR-025](../decisions/ADR-025.md)).
 
 ## Onde ela roda {#onde-roda}
 

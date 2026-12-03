@@ -62,7 +62,7 @@ O comando recusa subir sem o token. Com a lista vazia ele avisa que ninguém est
 | **Sessão** | Uma conversa contínua: ao conectar, o bot retoma a mais recente. `/novo` abre outra. |
 | **Um turno por vez** | Se você escreve de novo durante uma resposta, o bot diz "Ainda estou respondendo". Não há fila. |
 | **Resposta** | O Telegram não mostra texto chegando aos poucos: o bot mostra "digitando…" e manda a resposta inteira no fim, em partes de até 4.096 caracteres. Texto puro, sem formatação. |
-| **Confirmação** | Como no CLI: a Juniper pergunta em palavras ("Posso criar o evento?") e o "sim" é a próxima mensagem. Sem botões. |
+| **Confirmação** | Como no CLI: as ações executam direto; onde ainda há pergunta (`agent.confirm_actions` ligada, por exemplo), a Juniper pergunta em palavras ("Posso criar o evento?") e o "sim" é a próxima mensagem. Sem botões. |
 | **Links** | As respostas saem **sem pré-visualização de link**: o Telegram não busca sozinho as URLs do texto (uma URL maliciosa vinda de um convite de calendário não vira um canal de vazamento sem clique). |
 | **Erros** | O servidor manda uma mensagem amigável em PT-BR; o detalhe técnico fica de fora. Se o servidor cai, o bot avisa e reconecta sozinho. |
 | **Queda no meio da resposta** | O turno termina no servidor; o bot recupera a resposta pelo histórico quando a conexão volta. |

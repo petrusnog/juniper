@@ -264,11 +264,11 @@ Controle explícito: você pede na conversa ("lembra que eu uso ZSH", "esquece o
 
 ### forget {#forget kind=tool file=brain/tools/memory.py}
 
-`DESTRUCTIVE`. Apaga de vez, por assunto (`query`) ou por id, **levando junto as versões antigas** que a memória substituiu. Mostra o que vai apagar ("esquecer para sempre: «O projeto X usa Laravel 12.»; ...") e só executa depois do seu "sim". Por assunto, usa o mesmo `top_k` e `threshold` da busca (apaga o que passar do corte): para algo preciso, use o id.
+`DESTRUCTIVE`. Apaga de vez, por assunto (`query`) ou por id, **levando junto as versões antigas** que a memória substituiu. Executa na hora ("pediu, ela faz", [ADR-038](../decisions/ADR-038.md)). Com `agent.confirm_actions` ligada, mostra antes o que vai apagar ("esquecer para sempre: «O projeto X usa Laravel 12.»; ...") e só executa depois do seu "sim". Por assunto, usa o mesmo `top_k` e `threshold` da busca (apaga o que passar do corte): para algo preciso, use o id.
 
-### Guardar é silencioso, apagar pergunta {#silenciosa}
+### Guardar é silencioso; apagar só pergunta com a chave ligada {#silenciosa}
 
-`remember` e `update_profile` gravam sem pedir permissão, para a conversa fluir: a persona chama a tool direto e, no máximo, diz "anotado". Quem quer ver ou mexer no que ela sabe usa `juniper memory list`, `forget` e `profile`. Só os `WRITE` podem dispensar a confirmação (`confirm = False`); uma tool `DESTRUCTIVE` que tente é recusada ao carregar. O risco aceito está em [Segurança](seguranca.md#memoria-silenciosa).
+`remember` e `update_profile` gravam sem pedir permissão, para a conversa fluir: a persona chama a tool direto e, no máximo, diz "anotado". Quem quer ver ou mexer no que ela sabe usa `juniper memory list`, `forget` e `profile`. Com `agent.confirm_actions` ligada, `forget` pergunta e só os `WRITE` podem dispensar a confirmação (`confirm = False`); uma tool `DESTRUCTIVE` que tente é recusada ao carregar. O risco aceito está em [Segurança](seguranca.md#memoria-silenciosa).
 
 ### Comandos do terminal {#comandos}
 

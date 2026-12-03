@@ -13,7 +13,7 @@ tags: glossário termos definições vocabulário llm token tool tier executor e
 | **Agente** | Um programa que usa um modelo de linguagem para decidir ações, executá-las e reavaliar o resultado, em vez de só responder texto ([Agente](agente.md)). |
 | **Cérebro** (*brain*) | O programa central da Juniper: conversa com o modelo, executa ferramentas e guarda a memória. |
 | **Cliente** | Um programa por onde você conversa (terminal, Telegram, app, painel). É "fino": não decide nada. |
-| **Confirmação** | O "sim" que você dá na conversa para uma ação que altera algo ([Ferramentas e permissões](produto-ferramentas.md#permissao)). |
+| **Confirmação** | O "sim" que você dá na conversa quando a Juniper pergunta antes de agir. Por padrão ela age direto ("pediu, ela faz"); a pergunta vem se a opção `agent.confirm_actions` estiver ligada ou quando o conteúdo veio de fora ([Ferramentas e permissões](produto-ferramentas.md#permissao)). |
 | **Crença** | Uma opinião da Juniper sobre você, com grau de certeza calculado por evidência ([Personalidade](produto-personalidade.md#opinioes)). |
 | **Embedding** | Uma lista de números que representa o sentido de um texto; textos de sentido parecido têm números parecidos. Usado na busca por significado. |
 | **Executor** | Um dispositivo (celular, computador) que cumpre ferramentas que precisam rodar nele, como abrir um link ([Executor](executor.md)). |

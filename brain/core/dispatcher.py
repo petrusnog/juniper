@@ -460,7 +460,9 @@ async def _canonical(tool: Tool, call: ToolCall) -> ToolCall:
 
 
 async def _asks(tool: Tool, tool_cls: type[Tool], call: ToolCall) -> bool:
-    """Whether this call must be confirmed. DESTRUCTIVE always asks; a broken hook asks too."""
+    """Whether this call must be confirmed by tier (``agent.confirm_actions`` on, ADR-038).
+
+    DESTRUCTIVE always asks; a broken hook asks too."""
     if tool_cls.tier is Tier.DESTRUCTIVE:
         return True
     try:

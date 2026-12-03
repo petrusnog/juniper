@@ -67,6 +67,7 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `agent.language` | `pt-BR` | Idioma da interação. |
 | `agent.timezone` | `America/Sao_Paulo` | Fuso usado para "amanhã às 16h"; validado ao carregar. |
 | `agent.show_timing` | `false` | Mostra no terminal o tempo de cada etapa ([Observabilidade](observabilidade.md#tempos)). |
+| `agent.confirm_actions` | `false` | Desligada, vale «pediu, ela faz»: as tools `WRITE` e `DESTRUCTIVE` executam na hora, sem parar para um «sim». Ligada, voltam a pedir o «sim» na conversa, para todas elas. Não depende da chave, e continua valendo, o que é por design: `FORBIDDEN` nunca executa, o `precheck` da tool, a confirmação depois de ler conteúdo de fora e a de leitura de arquivo pedida por outro canal. Veja [Segurança](seguranca.md#ainda-pergunta) e o [ADR-038](../decisions/ADR-038.md). |
 
 ## deployment {#deployment}
 
@@ -189,7 +190,7 @@ O registro de atividade ([Registro de atividade e Auditoria](atividade.md)): uma
 | Opção | Padrão | O que faz |
 |---|---|---|
 | `tools.security.shell_allowlist` | `git, ls, cat, grep, rg, fd, jq, find, wc, head, tail` | Binários que a futura `run_shell` aceita. |
-| `tools.security.shell_require_confirmation` | `true` | Exige confirmação para a `run_shell`. |
+| `tools.security.shell_require_confirmation` | `true` | Exige confirmação para a `run_shell` (a tool ainda não existe; veja `agent.confirm_actions`). |
 | `tools.security.confirmation_timeout` | `60` | Segundos que o modo de confirmação por callback espera (1 a 600). |
 | `tools.open_url.trusted_domains` | `music.youtube.com` | Domínios (e subdomínios) cujos links a `open_url` abre **sem perguntar**. Não afrouxa a política de URL; entradas que não são um domínio (com `/`, `:`, `@` ou um IP) falham ao carregar a configuração. Veja [Executor](executor.md#confianca). |
 

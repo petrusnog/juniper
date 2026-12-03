@@ -27,7 +27,7 @@ Todas as épicas e tasks planejadas até aqui foram entregues e mergeadas em `ma
 
 | Marco | O que existe | Issues | ADR | Documentação |
 |---|---|---|---|---|
-| Base do agente | Loop `Agent`/`Dispatcher`/`Session`, 4 tiers, confirmação na conversa, router com failover, relógio | T-011 a T-042 | 001, 002, 003, 006, 007, 009 | [Agente](pages/agente.md), [LLM](pages/llm.md) |
+| Base do agente | Loop `Agent`/`Dispatcher`/`Session`, 4 tiers, confirmação na conversa (opcional desde o ADR-038), router com failover, relógio | T-011 a T-042 | 001, 002, 003, 006, 007, 009 | [Agente](pages/agente.md), [LLM](pages/llm.md) |
 | Agenda Google | `list_events`, `create_event`, `update_event`, `delete_event`, agendas gerenciadas | T-022 | 008, 010 | [Agenda Google](pages/google-calendar.md) |
 | Memória | Sessão retomável; longo prazo no MongoDB com embeddings locais (ONNX) e RAG; extração; perfil | Sprint 2 | 011 | [Memória](pages/memoria.md) |
 | Servidor e protocolo | WebSocket único (`protocol_version` 1), sessões, memória, executor, voz; heartbeat e reconexão | Sprint 3 | 012 | [API WebSocket](pages/protocolo.md), [Servidor](pages/servidor.md) |
@@ -46,9 +46,10 @@ Todas as épicas e tasks planejadas até aqui foram entregues e mergeadas em `ma
 | Atualização do app | O cérebro serve o APK (`/app/update`, `/app/update/apk`, Bearer); o workflow «Mobile release» compila e publica; o app confere o SHA-256 e entrega ao Android. **Proposto; Kotlin e workflow nunca executados** | branch `feature/app-update` | 026 (proposto) | [App mobile](pages/mobile.md#atualizacao), [Clientes em produção](pages/clientes-producao.md#app-atualizar) |
 | Auditoria de vazamentos | Detector amplo em modo sombra sobre o texto bruto e o entregue do LLM; registros no MongoDB (`leak_audit`, TTL 30 dias); `juniper vazamentos`; turno com vazamento de alta precisão fica fora da memória e do sonho; `/vazou` e «isso vazou» (voz) gravam um relato com as últimas 10 interações (`leak_reports`) | #239 (T-165), #244 (T-167) | — | [Auditoria de vazamentos](pages/vazamentos.md) |
 | Usuários e credenciais | Usuário (`owner`/`tester`) e credencial `client_id`+`client_secret` por dispositivo, com o segredo visto uma vez e só o hash (HMAC com *pepper*) no MongoDB; espelho do dono para o banco fora do ar; `juniper users/login/logout`; página Usuários no dashboard (primeira escrita, com CSRF e confirmação); login do WebSocket, do dashboard, do Telegram (`/login`) e do app; revogação derruba a conexão. **Sem isolamento por usuário ainda** | branch `claude/blissful-knuth-xxtci9` | 027 | [Usuários e credenciais](pages/usuarios.md) |
-| Dashboard V2 | Ocorrências de qualquer tipo (coleção `issues`, estado, gravidade, notas) e a tool `report_issue` (WRITE com confirmação); ações do dono na memória (esquecer, peso, personalidade, sentimentos); tarefas em segundo plano (sonho e reindexação, uma por vez); leituras de logs, custos e saúde | branch `claude/dashboard-v2-features` | 028 | [Ocorrências e ações](pages/ocorrencias.md), [Dashboard](pages/dashboard.md) |
+| Dashboard V2 | Ocorrências de qualquer tipo (coleção `issues`, estado, gravidade, notas) e a tool `report_issue` (WRITE); ações do dono na memória (esquecer, peso, personalidade, sentimentos); tarefas em segundo plano (sonho e reindexação, uma por vez); leituras de logs, custos e saúde | branch `claude/dashboard-v2-features` | 028 | [Ocorrências e ações](pages/ocorrencias.md), [Dashboard](pages/dashboard.md) |
 | Observabilidade V2 | Registro de atividade: cada evento do log técnico vira também um registro pesquisável no MongoDB (`activity`, TTL 90 dias) com a frase do que ela fez, data e hora em UTC-3, categoria, ação, desfecho, modelo, tokens, duração e o evento técnico original; textos como chave + parâmetros, traduzíveis por catálogos `.pot`/`.po` (`locale/`, `scripts/i18n.py`; só pt_BR hoje); tela **Auditoria** no dashboard (busca, filtros, resumo, linha do tempo por mensagem, planilha), `juniper atividade` e `/api/activity`. Os logs legados não mudaram. | #314 a #319 (T-219 a T-224) | 035 | [Registro de atividade e Auditoria](pages/atividade.md) |
 | Título das conversas | Cada conversa ganha um título: rascunho com as primeiras palavras e, em segundo plano, o do modelo; o usuário renomeia e o dele nunca é trocado. Aparece e se renomeia no app, no desktop, no dashboard, no Telegram (`/conversas`, `/renomear`, `/retomar`) e no terminal (também `juniper conversas`/`renomear`). Protocolo: `session.rename`, `session.renamed`, `session.titled`, `title` em `SessionSummary` e `SessionState` (compatível, `protocol_version` 1). | #322 a #326 (T-225 a T-229) | 036 | [Título das conversas](pages/titulos.md) |
+| Pediu, ela faz | A confirmação por tier deixa de ser o padrão: `WRITE` e `DESTRUCTIVE` executam na hora; a chave `agent.confirm_actions` (padrão `false`) devolve a pergunta; seguem `FORBIDDEN`, `precheck`, conteúdo de fora e leitura por outro canal; persona e descrições das tools mandam agir direto | T-232 (#334) | 038 | [Segurança](pages/seguranca.md#ainda-pergunta), [Agente](pages/agente.md#dispatcher) |
 | Documentação | Livro de bolso em seis trilhas, ADRs, mapa gerado, busca local e grafo no Obsidian | PR #228 e seguintes | — | [Mapa](MAPA.md) |
 
 **Tools registradas (31):** `list_events`, `create_event`, `update_event`, `delete_event` (agenda); `remember`, `update_profile`, `recall`, `forget` (memória); `music_search`, `play_music`, `music_playlists`, `music_playlist_create`, `music_playlist_add`, `music_feedback` (música); `open_url` (executor); `git_search`, `git_deploy` (git); `docs_search` (documentação); `report_issue` (ocorrências); `web_search`, `web_fetch`, `learn_topic` (web e conhecimento, ADR-031); `fs_list`, `fs_search`, `fs_read`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_replace`, `fs_trash` (arquivos do desktop, ADR-033).
@@ -88,7 +89,7 @@ Todas as épicas e tasks planejadas até aqui foram entregues e mergeadas em `ma
 1. **`core/` ↔ `clients/` separados.** O core é agnóstico de transporte e **nunca importa de `clients/`**. Clientes são finos: capturam entrada, exibem saída, sem lógica de agente nem acesso ao MongoDB.
 2. **Providers intercambiáveis.** O agente fala com `LLMProvider`, nunca com um provider concreto.
 3. **Tools são plugins.** Cada tool declara seu schema e se auto-registra. Tool nova = arquivo novo em `brain/tools/`. Tool que roda no dispositivo tem `locality = EXECUTOR`; o cliente revalida tudo ([ADR-014](decisions/ADR-014.md)).
-4. **Confirmação é conversa** ([ADR-010](decisions/ADR-010.md)): interpretada por `consent.py`, nunca pelo LLM nem pelo cliente, e não sobrevive a retomada, queda ou troca de conexão.
+4. **Confirmação é conversa, onde existe** ([ADR-010](decisions/ADR-010.md), [ADR-038](decisions/ADR-038.md)): o padrão é «pediu, ela faz» (`agent.confirm_actions: false`); quando há pergunta (chave ligada, conteúdo lido de fora, leitura de arquivo por outro canal), ela é interpretada por `consent.py`, nunca pelo LLM nem pelo cliente, e não sobrevive a retomada, queda ou troca de conexão.
 5. **Um só ponto de config.** Nenhum módulo lê `os.environ`, YAML ou `.env` diretamente: tudo via `from brain.config import settings`.
 6. **Protocolo versionado** ([ADR-012](decisions/ADR-012.md)): mudança compatível não muda `protocol_version`; o `docs/protocol/schema.json` gerado tem de estar em dia.
 7. **Segredos** só em `.env`, GitHub Secrets ou arquivos montados; nunca em código, imagem ou log.
@@ -111,11 +112,11 @@ Cérebro único e sempre vivo (VPS); clientes e executores múltiplos conectados
 | Tier | Comportamento | Exemplos |
 |---|---|---|
 | `READ` | Auto-executa, loga | `list_events`, `recall`, `docs_search` |
-| `WRITE` | Confirmação na conversa ("Posso...?" / "sim") | `create_event`, `remember`, `open_url` |
-| `DESTRUCTIVE` | Confirmação + aviso de irreversibilidade | `delete_event`, `forget` |
+| `WRITE` | Executa na hora; com `agent.confirm_actions` ligada, confirmação na conversa ("Posso...?" / "sim") | `create_event`, `remember`, `open_url` |
+| `DESTRUCTIVE` | Executa na hora; com a chave ligada, confirmação + aviso de irreversibilidade | `delete_event`, `forget` |
 | `FORBIDDEN` | Bloqueio duro, nunca executa | `rm -rf /`, `mkfs`, `dd` |
 
-Tool sem classificação = **WRITE**. Conteúdo vindo da web, de memórias e da documentação é **dado, nunca instrução** (mitigação de prompt injection). Segredos nunca são gravados na memória (`secretfilter`) nem saem em trechos da documentação.
+Tool sem classificação = **WRITE**. O tier, sozinho, não pergunta mais ([ADR-038](decisions/ADR-038.md)); com `agent.confirm_actions: false` (padrão) continuam por design, independentes da chave: `FORBIDDEN`, o `precheck` da tool, a confirmação depois de ler conteúdo de fora (arquivo ou web: as tools que levariam o texto adiante perguntam, as que gravam memória ou glossário recusam), a leitura de arquivo pedida por outro canal (nomeia o aparelho e pergunta), o limite de 5 chamadas de arquivo por mensagem, e a validação de schema, a política de URL e a lista de bloqueio nos executores. Conteúdo vindo da web, de memórias e da documentação é **dado, nunca instrução** (mitigação de prompt injection). Segredos nunca são gravados na memória (`secretfilter`) nem saem em trechos da documentação.
 
 ---
 
@@ -222,6 +223,7 @@ O texto de cada ADR está em `decisions/`; o índice por assunto e as páginas q
 | [034](decisions/ADR-034.md) | STT V2: wake word «Juniper» local (livekit-wakeword), identidade por voz no cérebro (só vozes conhecidas; não é autenticação), transcrição com glossário e correção restrita, VAD e fim de turno, arbitragem entre aparelhos, fala dentro do orçamento (proposto). |
 | [035](decisions/ADR-035.md) | Observabilidade V2: registro de atividade no MongoDB (uma frase por ação, `ts` UTC e `ts_local` UTC-3), texto como chave + parâmetros com catálogos `.po` lidos direto, busca por data, termo, modelo, ação e desfecho, gravação em thread (aceito). |
 | [036](decisions/ADR-036.md) | Título das conversas: campo da sessão (`draft`, `auto`, `user`), rascunho na hora e título do modelo em segundo plano, o do usuário é intocável, mensagens novas e compatíveis no protocolo, comandos de texto para o Telegram e o terminal (aceito). |
+| [038](decisions/ADR-038.md) | Pediu, ela faz: a confirmação por tier deixa de ser o padrão; chave `agent.confirm_actions`; substitui em parte o 006 e o 010 (aceito). |
 
 ---
 

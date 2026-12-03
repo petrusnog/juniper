@@ -36,7 +36,7 @@ O que **não sai**: a busca por significado na memória roda no próprio servido
 
 ## Como a Juniper se protege dela mesma {#acoes}
 
-- Ações que alteram algo pedem o seu "sim", e o "sim" é interpretado pelo sistema, não pelo modelo ([Ferramentas e permissões](produto-ferramentas.md#permissao)).
+- A Juniper age no que você pede ("pediu, ela faz"), mas recusa o que é proibido, confere a ação antes de executar e volta a perguntar quando o conteúdo veio de fora (um arquivo ou a web). Com a opção `agent.confirm_actions` ligada, toda ação que altera algo pede o seu "sim", interpretado pelo sistema, não pelo modelo ([Ferramentas e permissões](produto-ferramentas.md#permissao)).
 - Conteúdo vindo de fora é tratado como informação, nunca como ordem.
 - O celular confere de novo, por conta própria, cada pedido do cérebro antes de executar (por exemplo, nunca abre endereços de redes internas).
 - A memória filtra segredos antes de guardar e recusa documentos no perfil.
@@ -51,7 +51,7 @@ O que **não sai**: a busca por significado na memória roda no próprio servido
 ## Limites honestos {#limites}
 
 - Os filtros de segredo são heurísticos: um segredo num formato desconhecido pode passar.
-- Nenhuma defesa contra *prompt injection* é completa; por isso as ações continuam pedindo confirmação.
+- Nenhuma defesa contra *prompt injection* é completa; por isso o que leva texto de fora adiante continua pedindo confirmação, o que gravaria memória é recusado e quem quiser a pergunta em toda ação liga `agent.confirm_actions`.
 - O Telegram não oferece criptografia de ponta a ponta para bots.
 - Um servidor único não tem alta disponibilidade: se cair, a Juniper fica fora do ar até ser restaurado (os dados voltam pelo backup).
 

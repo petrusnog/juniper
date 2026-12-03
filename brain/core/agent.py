@@ -384,7 +384,11 @@ class Agent:
                 "(não o modelo) interpretou o sim e vai executar o que foi aprovado.",
             )
             await self._execute_approved(pending)
-        elif pending is None and said_yes:
+        elif (
+            pending is None
+            and said_yes
+            and (settings.agent.confirm_actions or self._dispatcher.tainted)
+        ):
             # The user answered "sim" to something the assistant just said in plain words. If
             # the actions it now requests name exactly what that question named, they run.
             consent = _last_assistant_words(session)

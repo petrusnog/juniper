@@ -46,7 +46,7 @@ O que você escreve é enviado ao provedor do modelo para ser processado, junto 
 
 ## Limites {#limites}
 
-- Modelos podem **errar**: entender mal um pedido ou inventar um detalhe. É por isso que toda ação que altera algo pede confirmação, mostrando exatamente o que será feito.
+- Modelos podem **errar**: entender mal um pedido ou inventar um detalhe. É por isso que a ferramenta confere o pedido antes de agir, o conteúdo de fora ainda pede confirmação e, com a opção `agent.confirm_actions` ligada, toda ação que altera algo pede confirmação, mostrando exatamente o que será feito.
 - Não há controle automático de gasto nos provedores: o consumo é acompanhado no painel de cada um.
 - O modelo local (Ollama) é bem mais lento num computador sem placa de vídeo e segue pior as instruções; por isso fica por último na fila.
 

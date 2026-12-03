@@ -85,7 +85,7 @@ Depois do upgrade, o cliente manda `hello` e espera `welcome`.
 ```
 
 - **Um turno por vez por conversa:** `chat.send` durante um turno recebe `turn_in_progress`.
-- **Confirmação:** o cliente não tem estado de confirmação. A Juniper pergunta em palavras dentro de `chat.token`, e o "sim" é só o próximo `chat.send`, interpretado pelo cérebro ([ADR-010](../decisions/ADR-010.md)).
+- **Confirmação:** o cliente não tem estado de confirmação. Onde ainda há pergunta (`agent.confirm_actions` ligada, conteúdo de fora, leitura por outro canal; [ADR-038](../decisions/ADR-038.md)), a Juniper pergunta em palavras dentro de `chat.token`, e o "sim" é só o próximo `chat.send`, interpretado pelo cérebro ([ADR-010](../decisions/ADR-010.md)).
 - **Queda no meio do turno:** o turno termina no servidor e a conversa é salva com a resposta; os tokens não lidos são descartados. Ao retomar, `session.state.history` traz a resposta completa.
 
 ## Sessões {#sessoes}

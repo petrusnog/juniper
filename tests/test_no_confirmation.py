@@ -163,7 +163,14 @@ async def test_content_from_outside_still_asks_before_a_tool_that_could_carry_it
 @pytest.mark.parametrize("file", ["persona.core.md", "persona.core.compact.md"])
 def test_the_persona_no_longer_tells_the_model_to_ask_before_acting(file: str) -> None:
     text = (PROMPTS / file).read_text(encoding="utf-8").lower()
-    for phrase in ("pedem confirmação", "exigem confirmação", "posso apagar", "pergunte curto"):
+    for phrase in (
+        "pedem confirmação",
+        "exigem confirmação",
+        "pede confirmação",
+        "posso apagar",
+        "pergunte curto",
+        "aí sim, liste",
+    ):
         assert phrase not in text, f"{file}: {phrase!r}"
     assert "pediu, faça" in text or "pediu, faz" in text
 
@@ -193,3 +200,11 @@ async def test_file_work_ordered_from_the_device_itself_runs_without_asking() ->
     await disp.execute(file_call("fs_trash", path="C:\\Users\\p\\a.txt"))
     assert not asked
     assert [name for name, _ in gateway.calls] == ["fs_trash"]
+
+
+def test_the_example_config_acts_without_asking() -> None:
+    import yaml  # noqa: PLC0415
+
+    example = Path(__file__).resolve().parent.parent / "config.yaml.example"
+    data = yaml.safe_load(example.read_text(encoding="utf-8"))
+    assert data["agent"]["confirm_actions"] is False

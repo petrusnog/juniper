@@ -124,7 +124,8 @@ class ExecutorHub:
     ) -> None:
         self._base = base or default_registry
         # Tier mínimo de uma tool que o servidor não conhece (só o dispositivo a descreve): ela
-        # nunca roda sem confirmação, mesmo que o dispositivo a declare `read` (ADR-014).
+        # é tratada como escrita, mesmo que o dispositivo a declare `read` (ADR-014); com
+        # `agent.confirm_actions` ligado, nunca roda sem confirmação (ADR-038).
         self._floor = unknown_tool_floor
         self._timeout_ms = timeout_ms
         self._executors: dict[str, ExecutorSession] = {}  # por id da conexão

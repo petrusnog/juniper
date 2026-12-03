@@ -13,7 +13,7 @@ A Juniper é uma **agente autônoma pessoal**. Você escreve (ou fala) em lingua
 Três ideias guiam o projeto:
 
 - **Um cérebro, vários corpos.** Um único cérebro (o *brain*) pensa, lembra e decide. Os clientes (terminal, bot do Telegram, app Android, painel web) são finos: levam o que você diz e mostram a resposta. Por isso a mesma Juniper, com a mesma memória, atende em qualquer lugar.
-- **Agir com permissão.** A Juniper age no mundo real, mas o que altera algo só acontece depois de um "sim" seu, dado na própria conversa. O que é irreversível vem com aviso. O que é proibido nunca executa.
+- **Pediu, ela faz.** A Juniper age no mundo real no que você pede, sem pedir um "sim" a cada ação; ela só pergunta o que falta. O que é proibido nunca executa, a ferramenta confere antes de agir e o que veio de conteúdo de fora ainda pede o seu "sim". Quem prefere ser consultado liga `agent.confirm_actions`.
 - **Memória que é sua.** Ela lembra de preferências, projetos e fatos sobre você entre conversas, e tudo o que ela guarda pode ser visto, exportado e apagado.
 
 ## O que ela sabe fazer hoje {#capacidades}
@@ -21,7 +21,7 @@ Três ideias guiam o projeto:
 | Área | O que ela faz | Saiba mais |
 |---|---|---|
 | Conversa | Responde em português, com personalidade própria, em texto (com a resposta chegando aos poucos) ou por voz. | [Como funciona](produto.md) |
-| Agenda | Lê, marca, altera e desmarca compromissos no Google Calendar, checando conflitos antes de perguntar. | [Integrações](produto-integracoes.md#agenda) |
+| Agenda | Lê, marca, altera e desmarca compromissos no Google Calendar, checando conflitos antes de agir. | [Integrações](produto-integracoes.md#agenda) |
 | Música | Procura e toca músicas no YouTube Music do celular, cria playlists e anota o seu gosto musical. | [Integrações](produto-integracoes.md#musica) |
 | Git | Busca commits e faz o deploy de uma feature (cherry-pick em `develop` e `stage`) no repositório local. | [Integrações](produto-integracoes.md#git) |
 | Memória | Lembra da conversa atual, de fatos duráveis sobre você e do seu perfil; opcionalmente forma opiniões, sentimentos, interesses e uma personalidade que evolui. | [Memória](produto-memoria.md), [Personalidade](produto-personalidade.md) |
