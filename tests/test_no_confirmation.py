@@ -17,6 +17,9 @@ from brain.core.dispatcher import Dispatcher
 from brain.llm.types import ToolCall
 from brain.tools.base import Tier, Tool, ToolResult
 from brain.tools.registry import ToolRegistry
+from tests.test_file_tools import Gateway
+from tests.test_file_tools import call as file_call
+from tests.test_file_tools import dispatcher as file_dispatcher
 
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 
@@ -163,3 +166,30 @@ def test_the_persona_no_longer_tells_the_model_to_ask_before_acting(file: str) -
     for phrase in ("pedem confirmação", "exigem confirmação", "posso apagar", "pergunte curto"):
         assert phrase not in text, f"{file}: {phrase!r}"
     assert "pediu, faça" in text or "pediu, faz" in text
+
+
+@pytest.mark.usefixtures("acting")
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("fs_read", {"path": "C:\\Users\\p\\a.txt"}),
+        ("fs_trash", {"path": "C:\\Users\\p\\a.txt"}),
+        ("fs_write", {"path": "C:\\Users\\p\\a.txt", "content": "x"}),
+        ("fs_move", {"source": "C:\\a\\x.txt", "destination": "C:\\b\\x.txt"}),
+    ],
+)
+async def test_file_work_ordered_from_another_channel_still_names_the_device(
+    name: str, args: dict[str, Any]
+) -> None:
+    disp, asked = file_dispatcher(Gateway(foreign=True), answers=[False])
+    await disp.execute(file_call(name, **args))
+    assert asked and "PC-do-Petrus" in asked[0][1]
+
+
+@pytest.mark.usefixtures("acting")
+async def test_file_work_ordered_from_the_device_itself_runs_without_asking() -> None:
+    gateway = Gateway(foreign=False)
+    disp, asked = file_dispatcher(gateway)
+    await disp.execute(file_call("fs_trash", path="C:\\Users\\p\\a.txt"))
+    assert not asked
+    assert [name for name, _ in gateway.calls] == ["fs_trash"]

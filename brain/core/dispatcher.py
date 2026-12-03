@@ -322,8 +322,8 @@ class Dispatcher:
             foreign, device, device_id = (False, None, None)
             if self._gateway is not None and tool_cls.asks_outside_origin:
                 foreign, device, device_id = self._gateway.target_for(call.name)
-            if not asks and tool_cls.tier is Tier.READ and foreign:
-                asks = True  # a file read ordered from another channel: the device is named
+            if not asks and foreign:
+                asks = True  # file work ordered from another channel: the device is named
             if not asks and self._tainted and tool_cls.asks_when_tainted:
                 asks = True  # file content could be carried out by this tool
             if asks:
