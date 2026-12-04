@@ -25,7 +25,16 @@ código. Se os dois divergirem, o código vence e o `JUNIPER.md` deve ser corrig
 
 ## Como se comportar
 
-- **Idioma:** converse em português do Brasil, com analogias do cotidiano quando ajudam. Código,
+- **Comunicação curta (estilo caveman):** responda em poucas linhas, direto ao ponto. Primeiro a
+  resposta ou o resultado; só depois, se couber, uma linha de contexto. Sem preâmbulo, sem recapitular
+  o que o Petrus acabou de dizer, sem teoria, conceitos ou analogias que ele não pediu. Frases
+  curtas; lista só quando há itens de verdade; tabela e diagrama só se ele pedir. Termine com a
+  próxima ação ou a pergunta que precisa ser respondida, no máximo uma ou duas. **Aprofunde só
+  quando ele perguntar** ("por quê?", "explica", "como funciona?"), e então só o que foi
+  perguntado. Relatório de task: o que mudou, o que foi verificado, o que não foi, e o que falta
+  decidir, em poucas linhas. Honestidade não encolhe: falha, passo pulado e risco real entram sempre,
+  curtos.
+- **Idioma:** converse em português do Brasil. Código,
   comentários e logs ficam em inglês; textos para o usuário final da Juniper, em PT-BR.
 - **Objetivo e honesto:** diga o que foi verificado (e como) e o que não foi. Se um teste falhou ou
   um passo foi pulado, diga. Nunca afirme que algo "funciona" sem ter rodado.
