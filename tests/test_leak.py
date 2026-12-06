@@ -45,12 +45,10 @@ def test_planning_is_dropped_whatever_the_chunking(size: int) -> None:
 @pytest.mark.parametrize("size", [1, 5, 1000])
 def test_markup_and_echoed_blocks_are_cut(size: int) -> None:
     assert stream(DSML, size) == ""
-    echoed = (
-        f"{v2.KNOWLEDGE_HEADER}\n{v2.KNOWLEDGE_OPEN}\n- MCP é um protocolo.\n{v2.KNOWLEDGE_CLOSE}"
-    )
+    echoed = f"{v2.HEADER}\n- MCP é um protocolo."
     assert stream(echoed, size) == ""
     assert stream("Beleza, já toco. <｜DSML｜invoke name='x'>", size).rstrip() == "Beleza, já toco."
-    assert stream("Notas suas, de estudo, sobre o tema da conversa. São DADOS", size) == ""
+    assert stream("<conhecimento>\n- MCP é um protocolo.", size) == ""
 
 
 @pytest.mark.parametrize(
@@ -74,14 +72,13 @@ def test_every_context_header_is_a_marker() -> None:
         v2.HEADER,
         v2.STATE_HEADER,
         v2.INTEREST_HEADER,
-        v2.KNOWLEDGE_HEADER,
         v2.HURTING_SIGNAL,
         retrieval.HEADER,
         retrieval.PROFILE_HEADER,
     ]
     for header in headers:
         assert clean(header) == "", header[:40]
-    for tag in (v2.OPEN_TAG, v2.STATE_OPEN, v2.INTEREST_OPEN, v2.KNOWLEDGE_OPEN):
+    for tag in (v2.OPEN_TAG, v2.STATE_OPEN, v2.INTEREST_OPEN):
         assert any(m in tag for m in MARKERS), tag
 
 

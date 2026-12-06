@@ -31,7 +31,6 @@ from brain.memory.v2.night import NightRunner, default_phases
 from brain.memory.v2.persona import PersonaBook
 from brain.memory.v2.store import InMemoryDocStore, V2Data
 from brain.tools.base import Tier
-from brain.tools.knowledge import LearnTopic
 from brain.web.fetch import Fetcher
 from brain.web.search import MonthlyQuota, SearchResult, SearchRouter
 from tests.test_extraction import FakeEmbedder
@@ -210,10 +209,9 @@ async def test_the_dashboard_shows_the_road_she_took(world: Any) -> None:
 def test_fala_livre_acao_protegida_the_tools_keep_their_tiers() -> None:
     """ADR-029: free speech, protected action. Learning writes silently (like `remember`), reading
     the web asks nothing; nothing here widens what a tool may do."""
-    assert LearnTopic.tier is Tier.WRITE and LearnTopic.confirm is False
     from brain.tools.web import WebFetch, WebSearch
 
-    assert WebSearch.tier is Tier.WRITE and WebSearch.confirm is False
+    assert WebSearch.tier is Tier.READ
     assert WebFetch.tier is Tier.READ
 
 

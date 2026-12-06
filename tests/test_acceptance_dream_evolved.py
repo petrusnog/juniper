@@ -7,7 +7,6 @@ from datetime import timedelta
 
 import pytest
 
-from brain.memory.v2.context import KNOWLEDGE_OPEN
 from brain.memory.v2.knowledge import NoteBook
 from brain.memory.v2.live import LiveReactor
 from tests.test_acceptance_memory_v2 import FACT, NIGHT, RECENT, World, morning  # noqa: F401
@@ -51,19 +50,6 @@ async def test_the_study_is_progressive_with_notes_that_carry_from_night_to_nigh
     assert "os Beatles se formaram em Liverpool" in system  # the earlier notes came back
     assert "(não tenho certeza total)" in system  # with their uncertainty
     assert "como foi o fim da banda?" in system  # and the open question
-
-
-async def test_the_next_conversation_answers_from_her_notes(morning: World) -> None:  # noqa: F811
-    sections = dict(
-        await morning.context().preview(
-            "os Beatles se formaram em Liverpool e gravaram em Abbey Road"
-        )
-    )
-
-    assert "conhecimento" in sections and KNOWLEDGE_OPEN in sections["conhecimento"]
-    assert "os Beatles se formaram em Liverpool" in sections["conhecimento"]
-    assert "vem só da sua memória" in sections["conhecimento"]  # ADR-031: strict by default
-    assert "learn_topic" in sections["conhecimento"]
 
 
 async def test_a_provocation_in_the_conversation_is_subtle_and_chains(morning: World) -> None:  # noqa: F811

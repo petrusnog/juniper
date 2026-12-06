@@ -330,21 +330,12 @@ noite só é refinado no sonho de verdade.
 
 ## Responder pelas notas dela {#conhecimento kind=módulo file=brain/memory/v2/context.py}
 
-Quando a mensagem toca um tema que ela estudou, o bloco `<conhecimento>` leva as notas relevantes ao prompt (ADR-019). A busca é por significado entre as notas de afirmação, com limiar de relevância; entram até **2 temas** e até **4 afirmações por tema**, as mais firmes (menor incerteza) e mais recentes primeiro, dentro do orçamento `memory.v2.max_tokens` (estourando, sai primeiro a afirmação menos firme).
+O bloco `<conhecimento>` **deixou de existir** (ADR-039): as notas de estudo não entram mais no prompt, não há modo estrito e o conhecimento do próprio modelo está liberado na conversa. `web_search` e `web_fetch` são tools de leitura e não gravam nada; o que ela aprende sobre o mundo passará a ser crença da camada "mundo", formada pelo sonho. As notas já gravadas continuam no banco até a migração (`juniper memory knowledge`, `memory.v2.knowledge.strict` sem efeito na conversa).
 
-- O bloco traz o passo do estudo, a posição dela sobre o tema e cada afirmação com a marca de incerteza ("(incerto)", "(não tenho certeza total)"); nota vinda de documento diz que o usuário a ensinou, e nota da web diz onde ela leu ("(li em pt.wikipedia.org)").
-- **Modo estrito (padrão, [ADR-031](../decisions/ADR-031.md)):** o modelo é só o motor cognitivo. O bloco diz que fatos sobre o mundo (inclusive técnicos) só podem vir das notas; se a mensagem pede um fato e as notas não bastam, ela chama `learn_topic` **antes** de responder e responde a partir das notas que voltarem; sem como aprender, diz que ainda não sabe. Por isso, com o modo estrito, o bloco aparece **mesmo sem notas** ("nenhuma nota sua sobre este assunto ainda"), e diz para seguir normalmente quando a mensagem não pede conhecimento. O núcleo (`persona.core.md` e a versão compacta) manda seguir a regra do bloco.
-- **Modo antigo** (`memory.v2.knowledge.strict: false`): fora das notas ela responde com o que o modelo sabe, dizendo que estudou pouco; sem notas, não há bloco.
-- **Notas vencidas não contam:** uma nota da web tem validade pela volatilidade (notícia 12 h, atual 7 dias, estável 180 dias); vencida, sai do bloco até ela ler de novo. O bloco aparece também quando o usuário parece estar mal.
-- **Limite honesto:** não há como apagar o que o modelo aprendeu no treino; a regra instrui e o teste de fundamento ([ADR-031](../decisions/ADR-031.md)) mede. `juniper memory prompt` mostra o bloco.
 
-## Medir o fundamento {#fundamento kind=módulo file=brain/memory/v2/grounding.py}
+## Aprender na web: o `Learner` {#aprender kind=módulo file=brain/memory/v2/learn.py}
 
-Não há como apagar o que o modelo aprendeu no treino ([ADR-019](../decisions/ADR-019.md), [ADR-031](../decisions/ADR-031.md)): o modo estrito **instrui e fundamenta**, e o teste de fundamento **mede**. Um juiz (um modelo) lê uma resposta e as notas que estavam no prompt e lista as **afirmações de fato** que a resposta faz, cada uma marcada como sustentada por alguma nota ou não. O número publicado é a razão das **sem nota de apoio** sobre todas as afirmações, em um conjunto de perguntas (`tests/fixtures/grounding_questions.json`, 20 perguntas de conhecimento), com um teto (`DEFAULT_CEILING`, 15%). Resposta que diz "ainda não sei" não faz afirmação. O juiz é um modelo, então o número é uma estimativa: serve para comparar duas versões do prompt, não como garantia. Em `brain/memory/v2/grounding.py`, `measure(perguntas, ask, juiz)` roda o conjunto; os testes cobrem a conta com um juiz determinístico, e a medição contra um modelo real é manual (precisa de chave de LLM).
-
-## Aprender na hora: `learn_topic` {#aprender kind=módulo file=brain/memory/v2/learn.py}
-
-A tool `learn_topic(topic, questions)` (WRITE sem confirmação, como `remember`) é oferecida quando a V2 e a web estão ligadas. Ela:
+O `Learner` não é mais uma tool (`learn_topic` saiu, ADR-039): só o estudo do sonho o usa, até ser removido. Ele:
 
 1. Procura na web pelo tema e pelas perguntas ([SearchProvider](configuracao.md#web-config): Tavily, SearXNG e DuckDuckGo, com failover).
 2. Lê até 3 fontes de **domínios diferentes**: o texto que o provedor já extraiu (Tavily) ou a página baixada pelo `web_fetch`, com segredos mascarados e no máximo 6.000 caracteres por fonte.

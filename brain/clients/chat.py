@@ -1012,7 +1012,6 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     from brain.memory.v2 import open_v2_runtime
     from brain.tools import glossary as glossary_tools
     from brain.tools import issues as issue_tools
-    from brain.tools import knowledge as knowledge_tools
     from brain.tools import memory as memory_tools
     from brain.tools import music as music_tools
     from brain.tools import web as web_tools
@@ -1047,18 +1046,6 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     issue_tools.bind(issue_store)
     # Memória V2: the durable transcript the nightly pass reads (None when the V2 is off).
     v2 = open_v2_runtime(memory.embedder if memory is not None else None, memory_llm)
-    if v2 is not None and settings.web.enabled:
-        from brain.memory.v2.learn import Learner
-
-        knowledge_tools.bind(
-            Learner(
-                v2.data,
-                memory_llm,
-                web_tools.router(),
-                web_tools.fetcher(),
-                embedder=v2.context.embedder,
-            )
-        )
     voice_services = open_voice_services() if settings.voice.enabled else None
     if voice_services is not None:
         # What she learned herself, most recently used first, then the people she should spell
@@ -1113,7 +1100,6 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
             v2.close()
         memory_tools.bind(None)
         issue_tools.bind(None)
-        knowledge_tools.bind(None)
         glossary_tools.bind(None)
         await music_tools.close()
         await web_tools.close()

@@ -47,12 +47,8 @@ MARKERS: tuple[str, ...] = (
     "[Pausa de",
     "[O usuário",
     # The start of each context header (brain/memory/retrieval.py, brain/memory/v2/context.py).
-    "Notas suas, de estudo",
     "Fatos que você já conhece sobre a pessoa",
     "Quem é a pessoa com quem você fala",
-    "O que você estudou sobre o tema da conversa",
-    "O que você sabe sobre o mundo vem só da sua memória",
-    "Suas notas sobre ",
     "O que você pensa: posições SUAS",
     "Um tema da conversa que também é seu",
     "Como você está agora. Deixe isso aparecer",

@@ -17,7 +17,6 @@ from brain.llm.types import ToolCall
 from brain.memory.mongo import MongoConnection
 from brain.tools import glossary as tools
 from brain.tools.base import Locality, Tier, Tool, ToolResult
-from brain.tools.knowledge import LearnTopic
 from brain.tools.registry import ToolRegistry
 from brain.tools.registry import registry as default_registry
 from brain.tools.web import WebFetch, WebSearch
@@ -109,7 +108,7 @@ def test_the_write_tools_are_silent_and_closed_to_outside_text() -> None:
 
 
 def test_every_tool_that_brings_third_party_text_marks_the_conversation() -> None:
-    for cls in (WebSearch, WebFetch, LearnTopic):
+    for cls in (WebSearch, WebFetch):
         assert cls.reads_web, cls.name
     assert not tools.GlossaryAdd.reads_web  # and the glossary tools themselves do not
 
