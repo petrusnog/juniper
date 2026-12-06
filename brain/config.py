@@ -800,9 +800,9 @@ class V2OpinionSettings(BaseModel):
 class V2KnowledgeSettings(BaseModel):
     """Conhecimento fundamentado: a memória fala, a web ensina (ADR-031)."""
 
-    # Estrito: fatos sobre o mundo só das notas dela; sem nota, ela aprende (learn_topic) ou diz
-    # que ainda não sabe. Desligado, vale o ADR-019: sem nota, responde com o que o modelo sabe.
-    strict: bool = True
+    # No longer shapes the chat (ADR-039): the model's own knowledge is free again. Only the dream's
+    # web study still reads it, until that study is removed (T-236).
+    strict: bool = False
     # Validade de uma nota da web, pela volatilidade do que ela diz. Vencida, deixa de contar
     # como conhecimento e o próximo uso a reaprende.
     news_hours: float = Field(default=12.0, ge=1.0, le=720.0)

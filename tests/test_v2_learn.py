@@ -15,18 +15,12 @@ from brain.eventlog import bind_session
 from brain.llm.base import LLMProvider
 from brain.llm.types import LLMResponse, Message
 from brain.memory.v2.context import (
-    KNOWLEDGE_OPEN,
-    NO_NOTES,
-    STRICT_KNOWLEDGE_HEADER,
     V2Context,
 )
 from brain.memory.v2.knowledge import NoteBook, expired
 from brain.memory.v2.learn import Learner, LearnError
 from brain.memory.v2.models import Interest, StudyNote, V2DataError
 from brain.memory.v2.store import InMemoryDocStore, V2Data
-from brain.tools import knowledge as knowledge_tools
-from brain.tools.base import Tier
-from brain.tools.knowledge import LearnTopic
 from brain.web.fetch import FetchError, Page
 from brain.web.search import MonthlyQuota, SearchResult, SearchRouter
 from tests.test_extraction import FakeEmbedder
@@ -311,112 +305,9 @@ async def test_the_page_text_is_cut(tmp_path: Path) -> None:
 # --- the tool ------------------------------------------------------------------------------------
 
 
-def test_learn_topic_writes_silently_like_remember() -> None:
-    assert LearnTopic.tier is Tier.WRITE and LearnTopic.confirm is False
-
-
-async def test_the_tool_is_hidden_without_a_learner_and_answers_with_the_notes(
-    tmp_path: Path,
-) -> None:
-    knowledge_tools.bind(None)
-    assert not LearnTopic.available()
-    made, *_ = learner(tmp_path, [hit("a.org")])
-    knowledge_tools.bind(made)
-    try:
-        assert LearnTopic.available()
-        result = await LearnTopic().run(topic="http", questions=["o que é?"])
-        refused = await LearnTopic().run(topic="")
-    finally:
-        knowledge_tools.bind(None)
-    assert result.success and "HTTP/3 usa QUIC." in (result.output or "")
-    assert result.metadata and result.metadata["added"] == 1
-    assert not refused.success and refused.metadata == {"code": "topic"}
-
-
-# --- strict knowledge in the conversation --------------------------------------------------------
-
-
 def context(
     data: V2Data, strict: bool = True, clock: Callable[[], datetime] = lambda: NOW
 ) -> V2Context:
     bind_session("sessao-learn")
     config = MemoryV2Settings(enabled=True, knowledge=V2KnowledgeSettings(strict=strict))
     return V2Context(data, FakeEmbedder(), config=config, clock=clock)
-
-
-async def test_strict_mode_brings_the_rule_even_without_notes() -> None:
-    data = V2Data.over(InMemoryDocStore())
-    sections = dict(await context(data).preview("qual a capital da Mongólia?"))
-    block = sections["conhecimento"]
-    assert STRICT_KNOWLEDGE_HEADER in block and NO_NOTES in block and "learn_topic" in block
-
-
-async def test_without_strict_mode_and_without_notes_there_is_no_block() -> None:
-    data = V2Data.over(InMemoryDocStore())
-    sections = dict(await context(data, strict=False).preview("qual a capital da Mongólia?"))
-    assert "conhecimento" not in sections
-
-
-async def test_web_notes_show_where_she_read_them_and_expired_ones_do_not_count(
-    tmp_path: Path,
-) -> None:
-    made, data, *_ = learner(tmp_path, [hit("a.org")])
-    await made.learn("protocolo HTTP/3 QUIC")
-    fresh = dict(await context(data).preview("HTTP/3 usa QUIC"))["conhecimento"]
-    assert KNOWLEDGE_OPEN in fresh and "HTTP/3 usa QUIC." in fresh and "(li em a.org)" in fresh
-    later = dict(
-        await context(data, clock=lambda: NOW + timedelta(days=400)).preview("HTTP/3 usa QUIC")
-    )["conhecimento"]
-    assert "HTTP/3 usa QUIC." not in later and NO_NOTES in later
-
-
-# --- everything she reads on the web becomes study notes -----------------------------------------
-
-
-@pytest.fixture
-def bound(tmp_path: Path):
-    """The web tools over a real ``Learner`` (in memory), restored afterwards."""
-    from brain.tools import web
-
-    made, data, engine, llm, pages = learner(tmp_path, [hit("a.com"), hit("b.org")])
-    router = SearchRouter([(engine, 0)], MonthlyQuota(tmp_path / "q2.json"))
-    knowledge_tools.bind(made)
-    web.bind(router, pages)  # type: ignore[arg-type]
-    yield data, web
-    knowledge_tools.bind(None)
-    web.bind(None)
-
-
-async def test_web_search_files_what_it_read_under_the_topic_she_names(bound) -> None:
-    data, web = bound
-    out = await web.WebSearch().run(
-        query="notícia recente sobre o Ibovespa hoje", topic="bolsa de valores"
-    )
-    assert out.success and out.metadata["learned"] is True
-    assert [i.topic for i in data.interests.list()] == ["bolsa de valores"]
-    notes = data.notes.list({"source": "web"})
-    assert notes and all(n.url and n.domains for n in notes)
-
-
-async def test_a_topic_she_already_studies_is_fed_not_duplicated(bound) -> None:
-    data, web = bound
-    await web.WebSearch().run(query="Donald Trump", topic="Donald Trump")
-    first = len(data.notes.list({"source": "web"}))
-    await web.WebSearch().run(query="Trump discurso hoje", topic="Donald Trump")
-    assert [i.topic for i in data.interests.list()] == ["Donald Trump"]
-    assert first >= 1
-
-
-async def test_web_fetch_files_the_page_under_its_topic_too(bound) -> None:
-    data, web = bound
-    out = await web.WebFetch().run(url="https://a.com/x", topic="HTTP/3")
-    assert out.success and out.metadata["learned"] is True
-    assert [i.topic for i in data.interests.list()] == ["HTTP/3"]
-    assert data.notes.list({"source": "web"})
-
-
-async def test_without_a_topic_the_query_or_the_page_title_names_it(bound) -> None:
-    data, web = bound
-    await web.WebSearch().run(query="protocolo QUIC")
-    await web.WebFetch().run(url="https://a.com/y")
-    assert {i.topic for i in data.interests.list()} == {"protocolo QUIC", "T"}

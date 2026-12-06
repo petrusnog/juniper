@@ -18,7 +18,7 @@ tags: memória v3 livre arbítrio humor pad big five personalidade crenças conh
 | O humor quase não aparecia na fala | **Humor no espaço PAD** que toda mensagem empurra, e um bloco `<voz>` com ordens de tom (o humor muda a fala, nunca a ação); `juniper mood set` para sentir a diferença | [Afeto](memoria-v2.md#afeto), [A voz](memoria-v2.md#voz) |
 | Seis traços que quase não andavam | **Big Five em 10 aspectos + ironia**; o traço anda pela média dos estados que ela expressa, e o jeito de sempre amadurece | [Personalidade viva](memoria-v2.md#personalidade) |
 | Crenças só sobre o usuário | Crenças **sobre ele, sobre ela mesma e sobre o mundo**, com erro de previsão e curva de confiança | [Crenças e confiança](memoria-v2.md#crencas) |
-| O modelo respondia com o que sabia | **O modelo é só o motor cognitivo:** fatos vêm das notas dela; sem nota, ela aprende na web (`learn_topic`) e responde pelo que gravou | [Responder pelas notas](memoria-v2.md#conhecimento), [Aprender na hora](memoria-v2.md#aprender) |
+| O modelo respondia com o que sabia | Voltou a responder com o que sabe (ADR-039): sem bloco `<conhecimento>` nem `learn_topic` | [Responder pelas notas](memoria-v2.md#conhecimento) |
 | Busca na web não existia | `web_search` e `web_fetch` com Tavily → SearXNG → DuckDuckGo, cota e proteção contra SSRF | [Configuração](configuracao.md#web-config), [Segurança](seguranca.md#conteudo-externo), [Produção](producao.md#searxng) |
 | O sonho refletia sobre o que o modelo sabia | **Sonho V2** em fases do sono: estuda pela web, forma crenças do mundo e de si, esfria a emoção das lembranças e poda | [Sonho V2](memoria-v2.md#sonho-v2) |
 | Evolução só em números no terminal | Página **Evolução** do dashboard, com "por que mudei" | [Dashboard](dashboard.md#paginas) |
@@ -29,7 +29,6 @@ tags: memória v3 livre arbítrio humor pad big five personalidade crenças conh
 2. **Sentir o humor:** `juniper mood set hostil --grau forte --por 1`, converse e depois `juniper mood clear`. `juniper memory prompt "oi"` mostra o `<estado>` e a `<voz>` que ela leria.
 3. **Ver o que ela estudou na web:** `juniper memory knowledge`, e a página Estudos do dashboard (cada nota diz de onde veio).
 4. **Ver como ela mudou:** `juniper memory dream --dry-run` (as fases, sem gravar), o diário (`juniper memory journal`, bloco "Como mudei") e a página **Evolução**.
-5. **Medir o fundamento:** o [teste de fundamento](memoria-v2.md#fundamento).
 
 ## O que é verificado e o que não é {#limites}
 

@@ -143,7 +143,7 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.persona.always_describe` | `true` | Na conversa, o bloco `<personalidade>` sempre diz como ela está hoje (todos os traços, em palavras graduadas), além do que se afastou do jeito de sempre e do que a marcou. Desligado, só diz o desvio e o que a marcou. |
 | `memory.v2.persona.drift_warning` | `0.1` | Deriva (distância média dos traços ao ponto de partida) a partir da qual entra um aviso no diário e no `persona show`. |
 | `memory.v2.persona.traits` | onze aspectos | Os traços do ponto de partida (`name`, `baseline`, `min`, `max`): o Big Five em 10 aspectos (volatilidade, retraimento, compaixão, polidez, diligência, ordem, entusiasmo, assertividade, abertura, intelecto) mais a ironia. Uma lista nova substitui a lista toda; uma personalidade guardada com outros nomes é migrada uma vez, como uma versão nova. |
-| `memory.v2.knowledge.strict` | `true` | Conhecimento só da memória ([ADR-031](../decisions/ADR-031.md)): fatos sobre o mundo só das notas dela; sem nota, ela chama `learn_topic` (aprende na web e grava notas) ou diz que ainda não sabe. Desligado, vale o comportamento antigo: sem nota, responde com o que o modelo sabe. |
+| `memory.v2.knowledge.strict` | `false` | Sem efeito na conversa desde o ADR-039: o conhecimento do modelo está liberado. Só o estudo do sonho ainda lê o valor, até ser removido. |
 | `memory.v2.knowledge.news_hours` · `memory.v2.knowledge.current_days` · `memory.v2.knowledge.stable_days` | `12` · `7` · `180` | Validade de uma nota da web pela volatilidade (`noticia`, `atual`, `estavel`). Vencida, deixa de contar como conhecimento até ela ler de novo. |
 | `memory.v2.knowledge.learn_sources` | `3` | Fontes, de domínios diferentes, lidas a cada `learn_topic`. |
 | `memory.v2.knowledge.learn_chars` | `6000` | Texto máximo de cada fonte enviado ao modelo que extrai as notas. |
@@ -322,7 +322,7 @@ A busca na web com failover ([ADR-031](../decisions/ADR-031.md)): a memória fal
 | `web.enabled` | `true` | Liga as tools de web (`web_search`, `web_fetch`). Desligado, elas não aparecem para o modelo. |
 | `web.search.providers` | Tavily (900 por mês), SearXNG, DuckDuckGo | Os provedores, **na ordem do failover**. Cada item tem `name` (`tavily`, `searxng` ou `duckduckgo`), `enabled`, `monthly_limit` (buscas por mês UTC; 0 = sem limite) e, só o SearXNG, `url` (sem URL ele é pulado). O Tavily também é pulado sem `JUNIPER_TAVILY_API_KEY`. |
 | `web.search.searxng_url` | vazio | O endereço do SearXNG quando o provedor não traz o seu (no compose: `http://searxng:8080`, vindo de `JUNIPER_SEARXNG_URL`). Vazio: o provedor é pulado ([Produção](producao.md#searxng)). |
-| `web.chat_search_tool` | `true` | Oferece `web_search` ao modelo na conversa. Cada busca também grava notas de estudo e registra o tópico (o que ela leu vira memória). Desligado, só o `learn_topic` fica. O sonho não depende disto. |
+| `web.chat_search_tool` | `true` | Oferece `web_search` ao modelo na conversa. É uma tool de leitura: não grava nada na memória (ADR-039). |
 | `web.search.max_results` | `5` | Teto de resultados por busca (1 a 10). |
 | `web.search.timeout_seconds` | `10` | Tempo máximo de cada provedor antes de passar ao próximo. |
 | `web.fetch.timeout_seconds` | `10` | Tempo máximo para baixar uma página (redirecionamentos inclusos). |
