@@ -386,7 +386,7 @@ def test_map_lists_every_page_and_adr(outputs: dict[Path, str]) -> None:
     for path in _sources():
         folder = path.parent.name
         assert f"]({folder}/{path.name})" in text or path.name == "index.md", path.name
-    assert len(text) < 16_000, "o mapa cresceu demais: ele existe para custar poucos tokens"
+    assert len(text) < 16_500, "o mapa cresceu demais: ele existe para custar poucos tokens"
     assert text.startswith(build_docs.MARK_PREFIX)
 
 

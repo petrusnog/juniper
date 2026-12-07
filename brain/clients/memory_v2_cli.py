@@ -22,13 +22,13 @@ from rich.table import Table
 from brain.clients import voice
 from brain.config import settings
 from brain.memory.errors import MemoryUnavailableError
-from brain.memory.v2 import evolution, open_v2_data, require_v2
+from brain.memory.v2 import evolution, migrate, open_v2_data, require_v2
 from brain.memory.v2.affect import FORCE_DEGREES, AffectBook
 from brain.memory.v2.beliefs import HELD, BeliefBook
 from brain.memory.v2.concerns import ConcernBook, ConcernError
 from brain.memory.v2.context import state_lines
 from brain.memory.v2.export import export_study
-from brain.memory.v2.models import LAYERS, Belief, JournalEntry
+from brain.memory.v2.models import LAYERS, Belief, JournalEntry, utcnow
 from brain.memory.v2.pad import OCTANTS, octant_words
 from brain.memory.v2.persona import PersonaBook, PersonaError, drift, persona_lines
 from brain.memory.v2.store import V2Data
@@ -579,6 +579,64 @@ def install(app: typer.Typer, memory_app: typer.Typer, console: Console) -> None
             f"{len(payload['interests'])} tema(s) e {len(payload['study_notes'])} nota(s) "
             f"exportados para {output}.",
         )
+
+    @memory_app.command("v4-migrate")
+    def v4_migrate(
+        apply: Annotated[
+            bool, typer.Option("--apply", help="Grava. Sem isto só mostra o que faria.")
+        ] = False,
+        drop_study: Annotated[
+            bool,
+            typer.Option(
+                "--drop-study", help="Apaga temas e notas do estudo, depois de exportá-los."
+            ),
+        ] = False,
+        export: Annotated[
+            Path,
+            typer.Option("--export-file", help="Onde a exportação do estudo é gravada e relida."),
+        ] = Path("study-export.json"),
+        yes: Annotated[bool, typer.Option("--yes", "-y", help="Não pergunta.")] = False,
+    ) -> None:
+        """Migra a memória para a V4 (categorias, gabarito aposentado). Sem --apply, só planeja."""
+        data = _open(console)
+        try:
+            migration = migrate.plan(data)
+            for line in migration.text():
+                console.print(line)
+            if drop_study and not apply:
+                voice.say(console, "--drop-study só vale junto com --apply.", "red")
+                raise typer.Exit(1)
+            if not apply:
+                voice.say(console, "Isto foi só o plano: nada foi gravado. Use --apply.")
+                return
+            if not yes and not typer.confirm("Gravar a migração?", default=False):
+                voice.say(console, "Ok, não mudei nada.")
+                return
+            done = migrate.apply(data, migration, utcnow())
+            voice.say(
+                console,
+                f"{done['categories']} categoria(s), {done['beliefs']} crença(s) categorizada(s), "
+                f"{done['retired']} aposentada(s), {done['volatility']} com volatilidade.",
+            )
+            if drop_study:
+                if not yes and not typer.confirm(
+                    "Apagar os temas e as notas do estudo (a exportação fica no arquivo)?",
+                    default=False,
+                ):
+                    voice.say(console, "Ok, o estudo ficou onde estava.")
+                    return
+                try:
+                    gone = migrate.drop_study(data, export)
+                except migrate.MigrationError as exc:
+                    voice.say(console, str(exc), "red")
+                    raise typer.Exit(1) from None
+                voice.say(
+                    console,
+                    f"{gone['interests']} tema(s) e {gone['notes']} nota(s) apagados "
+                    f"(exportação em {export}).",
+                )
+        finally:
+            data.close()
 
     @memory_app.command("categories")
     def categories(

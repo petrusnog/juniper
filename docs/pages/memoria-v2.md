@@ -3,7 +3,7 @@ title: Memória V2
 group: Documentação Técnica
 section: Memória
 order: 13
-description: A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o algoritmo de sonho.
+description: Crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o algoritmo de sonho.
 status: pronta
 tags: memória v2 umwelt crenças confiança evidência alpha beta decaimento metacognição inconsciente algoritmo de sonho camadas personalidade sentimentos adr-017
 ---
@@ -406,6 +406,7 @@ Nada disso toca tools, tiers ou confirmação (a bateria de regressão continua 
 
 ## Para saber mais {#para-saber-mais}
 
+- [Memória V4](memoria-v4.md) (Documentação Técnica): O mapa da V4, a migração dos dados antigos e o que foi verificado.
 - [Memória V3](memoria-v3.md) (Documentação Técnica): O mapa da V3: o que mudou, como ligar e testar, e o que é verificado e o que não é.
 - [Ocorrências e ações do dashboard](ocorrencias.md) (Documentação Técnica): Registrar qualquer bug (pelo dashboard ou por fala, com a tool report_issue), acompanhar cada ocorrência, as ações de memória e as tarefas do dashboard.
 - [Auditoria de vazamentos](vazamentos.md) (Documentação Técnica): Como a Juniper registra as respostas em que escapou maquinaria (tags, instruções, trechos do prompt), o que cada registro guarda, como consultar com `juniper vazamentos` e por que esses turnos ficam fora da memória.

@@ -63,7 +63,8 @@ class Script(LLMProvider):
             ]}], "marcou": ["Fiquei seca com ele."]}  # fmt: skip
         elif system.startswith("Você é a Juniper, refletindo à noite sobre o SEU PRÓPRIO"):
             out = {"proposals": [{
-                "level": 1, "statement": "Percebo que eu respondo curto quando ele pede um assunto.",
+                "level": 1,
+                "statement": "Percebo que eu respondo curto quando ele pede um assunto.",
                 "category": "jeito de responder", "category_definition": "Como ela responde",
                 "valence": "neutra", "evidence": ["S1:t0"],
             }]}  # fmt: skip

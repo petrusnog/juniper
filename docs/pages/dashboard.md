@@ -105,6 +105,7 @@ pytest tests/test_dashboard_server.py tests/test_dashboard_api.py tests/test_das
 
 ## Para saber mais {#para-saber-mais}
 
+- [Memória V4](memoria-v4.md) (Documentação Técnica): O mapa da V4, a migração dos dados antigos e o que foi verificado.
 - [Título das conversas](titulos.md) (Documentação Técnica): Como cada conversa ganha um título, onde ele aparece em cada cliente e os comandos /conversas, /renomear e /retomar.
 - [Registro de atividade e Auditoria](atividade.md) (Documentação Técnica): A tela Auditoria: busca, filtros, linha do tempo, resumo e planilha do que a Juniper fez.
 - [Ocorrências e ações do dashboard](ocorrencias.md) (Documentação Técnica): Registrar qualquer bug (pelo dashboard ou por fala, com a tool report_issue), acompanhar cada ocorrência, as ações de memória e as tarefas do dashboard.

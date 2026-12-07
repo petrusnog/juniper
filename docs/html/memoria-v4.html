@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Memória V4 — Livro de bolso Juniper</title>
+<meta name="description" content="Mapa da V4 e como migrar os dados antigos com v4-migrate.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/favicon-neon.png">
+<!-- GERADO por scripts/build_docs.py a partir de docs/pages/memoria-v4.md. Não edite este arquivo. -->
+</head>
+<body>
+<main id="content">
+<div class="crumb"><a href="index.html">Início</a> / Documentação Técnica / Memória / Memória V4</div>
+<h1>Memória V4 <span class="tag g">pronta</span></h1>
+<p class="lead">Mapa da V4 e como migrar os dados antigos com v4-migrate.</p>
+<div class="callout info"><p><strong>Nota:</strong> esta página é o mapa. O detalhe de cada peça está na <a href="memoria-v2.html">Memória V2</a> (seções de categorias, retratos, escada e mundo) e a decisão, na <a href="adr-039.html">ADR-039</a>.</p></div>
+<h2 id="o-que-mudou">O que mudou</h2>
+<p>Tudo o que ela sabe é uma <strong>crença</strong>, em três camadas: <strong>user</strong> (o Petrus; as decisões dele são a categoria fixa «decisões»), <strong>self</strong> (ela) e <strong>world</strong> (o mundo). O modelo propõe; o código decide, confere as citações e calcula intensidade e confiança.</p>
+<ul><li><a href="memoria-v2.html#categorias-v4">Categorias</a>: reaproveitar primeiro, tetos por camada, no máximo uma nova por noite e camada.</li><li><a href="memoria-v2.html#retratos-v4">Valência, supersessão e retratos</a>: o retrato do Petrus e o dela, versionados, só reescritos quando pelo menos duas crenças mudaram.</li><li><a href="memoria-v2.html#escada-v4">A escada do senso de si</a>: degraus 1 a 3, cada um com a evidência que exige.</li><li><a href="memoria-v2.html#mundo-v4">O mundo pelo sonho</a>: leituras da web viram crenças com volatilidade e perguntas em aberto.</li><li>A <a href="dashboard.html">Evolução V4 no dashboard</a> e os comandos <code>juniper memory categories</code> e <code>portrait</code>.</li></ul>
+<h2 id="migracao">Migrar os dados antigos</h2>
+<p><code>juniper memory v4-migrate</code> não chama modelo e <strong>o deploy nunca o executa</strong>. Sem <code>--apply</code> ele só mostra o plano e não grava nada.</p>
+<ol><li>O antigo <code>topic</code> livre vira <strong>categoria</strong> por agrupamento: temas com 3 ou mais crenças são sementes (até o teto da camada) e o resto vai para a semente mais próxima pelos embeddings que as crenças já têm. Decisões vão para «decisões». Valência e intensidade ficam neutras até o sonho rever a crença.</li><li>As crenças-gabarito dela («Gosto de…», «Tenho andado mais…», só com evidência <code>self_observation</code>) são <strong>aposentadas</strong>, não apagadas.</li><li>Crenças do mundo nascidas de uma nota de estudo herdam a <strong>volatilidade</strong> da nota.</li><li><code>--apply --drop-study</code> apaga temas e notas do estudo <strong>depois</strong> de gravar e reler a exportação (<code>--export-file</code>, padrão <code>study-export.json</code>) e de pedir confirmação. Se a exportação tem menos linhas que o banco, nada é apagado.</li></ol>
+<p>Rodar de novo é seguro: o que já foi feito é ignorado.</p>
+<h2 id="verificado">O que foi verificado</h2>
+<p>Testes automatizados com modelo e embedder simulados cobrem as regras (tetos, gates, supersessão, retratos, escada, migração). <strong>Não</strong> foi verificado o comportamento com o modelo e o embedder reais: todos os limiares são palpites a calibrar com dados de produção.</p>
+<h2 id="para-saber-mais">Para saber mais</h2>
+<ul><li><a href="memoria-v2.html">Memória V2</a> (Documentação Técnica): o detalhe de categorias, retratos, escada e mundo.</li><li><a href="memoria-v3.html">Memória V3</a> (Documentação Técnica): o que a V4 herda: humor, personalidade e sonho.</li><li><a href="cli.html">CLI</a> (Documentação Técnica): os comandos <code>memory</code>.</li><li><a href="dashboard.html">Dashboard</a> (Documentação Técnica): a aba Evolução.</li><li><a href="configuracao.html">Configuração</a> (Documentação Técnica): as chaves de categorias, retratos, escada e mundo.</li></ul>
+</main>
+<script src="assets/docs-data.js"></script>
+<script src="assets/layout.js"></script>
+<script src="assets/search.js"></script>
+</body>
+</html>

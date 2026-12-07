@@ -364,6 +364,7 @@ A busca na web com failover ([ADR-031](../decisions/ADR-031.md)): a memória fal
 
 ## Para saber mais {#para-saber-mais}
 
+- [Memória V4](memoria-v4.md) (Documentação Técnica): O mapa da V4, a migração dos dados antigos e o que foi verificado.
 - [Registro de atividade e Auditoria](atividade.md) (Documentação Técnica): O que `activity.*` liga, como a frase é traduzida e a tela Auditoria.
 - [Ambiente Docker](dev-docker.md) (Ambiente Local): Referência do ambiente de desenvolvimento em contêineres: serviços, portas, variáveis, o que recarrega sozinho, como acompanhar logs e banco, e os problemas comuns.
 - [Instalação sem Docker (modo local)](install.md) (Ambiente Local): O instalador da Juniper: o cérebro dentro do próprio terminal (modo local), sem contêineres, a partir de uma máquina limpa.
