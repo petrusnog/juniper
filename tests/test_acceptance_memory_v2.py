@@ -108,6 +108,8 @@ class Night(LLMProvider):
             return {"memories": [{"text": FACT, "type": "fact"}] if found else []}
         if system.startswith("Você compara uma MEMÓRIA"):
             return {"action": "new", "target": None}
+        if system.startswith("Você é a Juniper, refletindo à noite sobre o"):
+            return {"proposals": []}  # her own behavior and the world: nothing to say here
         if system.startswith("Você é a Juniper, refletindo"):
             lines = [label_of(user, "me cobrei demais")]
             lines.append(
@@ -122,7 +124,8 @@ class Night(LLMProvider):
                     {
                         "action": "new",
                         "statement": "Acho que o Petrus se cobra demais por atrasos pequenos.",
-                        "topic": "cobrança",
+                        "category": "cobrança",
+                        "category_definition": "Como ele se cobra",
                         "about": "user",
                         "evidence": lines,
                         "confidence": CONFIDENCE_CLAIMED_BY_THE_MODEL,

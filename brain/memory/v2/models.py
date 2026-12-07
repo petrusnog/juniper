@@ -28,6 +28,7 @@ CALIBRATION = "calibration"
 BELIEF_HISTORY = "belief_history"
 CATEGORIES = "categories"
 PORTRAITS = "portraits"
+CONSULTATIONS = "consultations"
 PERSONA_ID = "current"
 
 # What a belief is about (ADR-030, section 8): the user, one of his decisions, herself, the world.
@@ -1002,6 +1003,61 @@ class Portrait:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise V2DataError(f"retrato corrompido: {exc}") from exc
+
+
+# --- web consultations (ADR-039, section 8) ------------------------------------------------------
+
+MAX_CONSULTATION_CHARS = 1500
+
+
+@dataclass
+class Consultation:
+    """What a ``web_search`` or ``web_fetch`` returned in a turn, cut short. Third-party text:
+    the dream reads it only as data, to build beliefs about the world."""
+
+    session_id: str
+    turn: int
+    seq: int  # the order of the read inside the turn
+    tool: str
+    target: str  # the query, or the URL
+    domains: list[str] = field(default_factory=list)  # the sites it came from
+    text: str = ""
+    at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.session_id}:{self.turn:06d}:{self.seq}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _text(self.session_id, "session_id")
+        _text(self.tool, "tool")
+        return {
+            "_id": self.id,
+            "session_id": self.session_id,
+            "turn": self.turn,
+            "seq": self.seq,
+            "tool": self.tool,
+            "target": self.target,
+            "domains": list(self.domains),
+            "text": self.text[:MAX_CONSULTATION_CHARS],
+            "at": self.at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Consultation:
+        try:
+            return cls(
+                session_id=_text(doc["session_id"], "session_id"),
+                turn=int(doc["turn"]),
+                seq=int(doc.get("seq", 0)),
+                tool=_text(doc["tool"], "tool"),
+                target=str(doc.get("target", "")),
+                domains=[str(x) for x in doc.get("domains") or []],
+                text=str(doc.get("text", "")),
+                at=as_dt(doc["at"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"consulta corrompida: {exc}") from exc
 
 
 # --- the night --------------------------------------------------------------------------------

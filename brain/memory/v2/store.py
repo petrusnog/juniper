@@ -26,6 +26,7 @@ from brain.memory.v2.models import (
     CALIBRATION,
     CATEGORIES,
     CONCERNS,
+    CONSULTATIONS,
     DREAM_RUNS,
     DREAM_WATERMARKS,
     INTERESTS,
@@ -42,6 +43,7 @@ from brain.memory.v2.models import (
     Calibration,
     Category,
     Concern,
+    Consultation,
     DreamRun,
     Interest,
     JournalEntry,
@@ -64,6 +66,7 @@ T = TypeVar("T")
 INDEXES: dict[str, list[list[tuple[str, int]]]] = {
     CATEGORIES: [[("layer", 1)]],
     PORTRAITS: [[("layer", 1), ("version", -1)]],
+    CONSULTATIONS: [[("session_id", 1), ("turn", 1)], [("at", -1)]],
     BELIEFS: [[("status", 1), ("about", 1)], [("last_reviewed_at", -1)], [("topic", 1)]],
     INTERESTS: [[("topic", 1)], [("intensity", -1)]],
     STUDY_NOTES: [[("interest_id", 1), ("created_at", 1)]],
@@ -404,6 +407,7 @@ class V2Data:
     calibration: Repo[Calibration]
     categories: Repo[Category]
     portraits: Repo[Portrait]
+    consultations: Repo[Consultation]
     belief_history: Repo[BeliefPoint]
     persona: PersonaRepo
 
@@ -425,6 +429,7 @@ class V2Data:
             calibration=Repo(docs, CALIBRATION, Calibration.to_doc, Calibration.from_doc),
             categories=Repo(docs, CATEGORIES, Category.to_doc, Category.from_doc),
             portraits=Repo(docs, PORTRAITS, Portrait.to_doc, Portrait.from_doc),
+            consultations=Repo(docs, CONSULTATIONS, Consultation.to_doc, Consultation.from_doc),
             belief_history=Repo(docs, BELIEF_HISTORY, BeliefPoint.to_doc, BeliefPoint.from_doc),
             persona=PersonaRepo(docs),
         )

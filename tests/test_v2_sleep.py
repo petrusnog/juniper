@@ -54,7 +54,7 @@ def test_the_night_goes_nrem_then_rem_then_prune() -> None:
     names = [p.name for p in default_phases()]
     assert names == [
         "observe", "reflect", "portrait", "affect", "persona", "self", "portrait_self",
-        "refine", "rem", "prune",
+        "world", "refine", "rem", "prune",
     ]  # fmt: skip
     assert set(CHANGE_PHASES) <= set(names)
 

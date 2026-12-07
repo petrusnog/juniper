@@ -129,6 +129,15 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.beliefs.ladder.level3_min_level2` | `2` | Crenças de nível 2 mantidas que uma identidade (nível 3) cita. |
 | `memory.v2.beliefs.ladder.level3_every_days` | `7` | O nível 3 roda no máximo uma vez neste intervalo. |
 | `memory.v2.beliefs.ladder.max_new_per_night` | `5` | Crenças novas sobre ela por noite. |
+| `memory.v2.beliefs.world.half_life_noticia_days` | `3` | Meia-vida da certeza de uma crença do mundo de volatilidade `noticia` ([ADR-039](../decisions/ADR-039.md)). A calibrar. |
+| `memory.v2.beliefs.world.half_life_atual_days` | `20` | Meia-vida da certeza de volatilidade `atual`. A `estavel` usa a meia-vida geral das crenças. |
+| `memory.v2.beliefs.world.expire_noticia_days` | `3` | Sem evidência nova por este tempo, uma crença `noticia` vence e sai. |
+| `memory.v2.beliefs.world.expire_atual_days` | `45` | O mesmo para `atual`. |
+| `memory.v2.beliefs.world.max_reads` | `10` | Leituras da web do dia que entram na chamada do sonho do mundo. |
+| `memory.v2.beliefs.world.read_chars` | `1500` | Tamanho máximo de cada leitura que o modelo vê. |
+| `memory.v2.beliefs.world.max_new_per_night` | `5` | Crenças novas sobre o mundo por noite. |
+| `memory.v2.beliefs.world.open_confidence_below` | `0.55` | Abaixo desta certeza, e com intensidade alta, uma crença do mundo é uma pergunta em aberto. |
+| `memory.v2.beliefs.world.open_intensity_above` | `0.5` | A intensidade acima da qual a dúvida pesa o bastante para ser uma pergunta em aberto. |
 | `memory.v2.opinions.always_on` | `0` | Quantas das crenças mais firmes (faixa "tenho bastante certeza") entram em toda conversa, como visão geral, **de cada camada**, além das que tocam o assunto. Desligado por padrão: o retrato (`memory.v2.portrait.*`) ocupa esse lugar. |
 | `memory.v2.portrait.enabled` | `true` | Liga os retratos do Petrus e dela, versionados e regenerados no sonho ([ADR-039](../decisions/ADR-039.md)). |
 | `memory.v2.portrait.min_changes` | `2` | Crenças que precisam ter entrado, saído ou sido superadas desde o retrato anterior para ele ser reescrito; sem isso não há chamada nem versão nova. |

@@ -9,11 +9,20 @@ without scanning every turn.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from brain.core.session import Turn
-from brain.memory.v2.models import TranscriptTurn, Watermark, utcnow
+from brain.memory.secretfilter import mask_secrets
+from brain.memory.v2.models import (
+    MAX_CONSULTATION_CHARS,
+    Consultation,
+    TranscriptTurn,
+    Watermark,
+    utcnow,
+)
 from brain.memory.v2.store import V2Data
 
 
@@ -38,8 +47,41 @@ class TranscriptWriter:
                 leaked=turn.leaked,
             )
         )
+        self._write_consultations(session_id, turn, now)
         mark = self.data.watermarks.get(session_id) or Watermark(session_id)
         mark.turns_total = max(mark.turns_total, turn.index + 1)
         mark.last_turn_at = now
         mark.updated_at = now
         self.data.watermarks.save(mark)
+
+    def _write_consultations(self, session_id: str, turn: Turn, now: datetime) -> None:
+        """What the turn read on the web, cut short and with secrets masked (one document each)."""
+        assert turn.index is not None
+        for seq, read in enumerate(turn.consultations):
+            text = mask_secrets(read.text.strip())[:MAX_CONSULTATION_CHARS]
+            self.data.consultations.save(
+                Consultation(
+                    session_id,
+                    turn.index,
+                    seq,
+                    read.tool,
+                    mask_secrets(read.target)[:300],
+                    domains_of(read.tool, read.target, read.text),
+                    text,
+                    now,
+                )
+            )
+
+
+_URL = re.compile(r"https?://[^\s|)<>\"']+")
+
+
+def domains_of(tool: str, target: str, text: str) -> list[str]:
+    """The sites a web read came from: the page itself, or every link a search returned."""
+    urls = [target] if tool == "web_fetch" else _URL.findall(text)
+    found: list[str] = []
+    for url in urls:
+        host = (urlsplit(url).hostname or "").removeprefix("www.")
+        if host and host not in found:
+            found.append(host)
+    return found[:10]

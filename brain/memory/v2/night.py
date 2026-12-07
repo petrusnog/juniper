@@ -240,6 +240,7 @@ def default_phases() -> list[Phase]:
     from brain.memory.v2.refine import RefinePhase
     from brain.memory.v2.reflect import BeliefReflectionPhase
     from brain.memory.v2.sleep import EmotionRestPhase, PrunePhase
+    from brain.memory.v2.world import WorldPhase
 
     # NREM (consolidate): observe, reflect, feel; REM (reprocess the
     # emotion): the states become traits, her history becomes self-knowledge, the charge of the
@@ -252,6 +253,7 @@ def default_phases() -> list[Phase]:
         PersonaPhase(),
         SelfLadderPhase(),
         PortraitPhase("self"),
+        WorldPhase(),
         RefinePhase(),
         EmotionRestPhase(),
         PrunePhase(),

@@ -193,11 +193,13 @@ def next_status(belief: Belief, config: V2BeliefSettings) -> str:
 def review(belief: Belief, now: datetime, config: V2BeliefSettings) -> Belief:
     """Apply the time decay since the last review, then re-evaluate the status."""
     days = (now - belief.last_reviewed_at).total_seconds() / 86400
+    # What goes stale fast (news, current facts) loses certainty faster (ADR-039, section 8).
+    half_life = config.world.half_life_for(belief.volatility) or config.half_life_days
     belief.alpha, belief.beta = decay(
         belief.alpha,
         belief.beta,
         days,
-        config.half_life_days,
+        half_life,
         belief.prior_alpha,
         belief.prior_beta,
     )

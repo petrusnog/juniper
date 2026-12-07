@@ -242,6 +242,16 @@ class BeliefBook:
                 self._persist(new)
         return done
 
+    def expire(self, belief_id: str) -> Belief | None:
+        """What went stale (a piece of news nobody renewed) leaves, with a point in its curve."""
+        belief = self.data.beliefs.get(belief_id)
+        if belief is None:
+            return None
+        belief.status = "retired"
+        self._persist(belief)
+        self._point(belief, "expired")
+        return belief
+
     def intensity_of(self, belief: Belief) -> float:
         """How much the belief weighs today (the stored value is only the last snapshot)."""
         return weight.intensity_at(belief, self.clock(), self.config.intensity)

@@ -685,6 +685,35 @@ class V2LadderSettings(BaseModel):
     max_new_per_night: int = Field(default=5, ge=0, le=50)
 
 
+class V2WorldSettings(BaseModel):
+    """As crenças sobre o mundo: o novo estudo, só pelo sonho (ADR-039, seção 8). A calibrar."""
+
+    # A certeza de uma crença que envelhece depressa decai com meia-vida própria (`volatility`).
+    half_life_noticia_days: float = Field(default=3.0, ge=0.1, le=365.0)
+    half_life_atual_days: float = Field(default=20.0, ge=0.1, le=3650.0)
+    # Sem evidência nova por tantos dias, a crença vencida sai (a estável não vence).
+    expire_noticia_days: int = Field(default=3, ge=1, le=365)
+    expire_atual_days: int = Field(default=45, ge=1, le=3650)
+    # Quantas consultas do dia entram na chamada (as mais recentes) e o tamanho de cada uma.
+    max_reads: int = Field(default=10, ge=0, le=50)
+    read_chars: int = Field(default=1500, ge=200, le=6000)
+    # Teto de crenças novas sobre o mundo por noite.
+    max_new_per_night: int = Field(default=5, ge=0, le=50)
+    # Pouca certeza e muita intensidade: uma pergunta em aberto dela.
+    open_confidence_below: float = Field(default=0.55, ge=0.0, le=1.0)
+    open_intensity_above: float = Field(default=0.5, ge=0.0, le=1.0)
+
+    def half_life_for(self, volatility: str | None) -> float | None:
+        return {"noticia": self.half_life_noticia_days, "atual": self.half_life_atual_days}.get(
+            volatility or ""
+        )
+
+    def expire_after(self, volatility: str | None) -> int | None:
+        return {"noticia": self.expire_noticia_days, "atual": self.expire_atual_days}.get(
+            volatility or ""
+        )
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -699,6 +728,8 @@ class V2BeliefSettings(BaseModel):
     surprise: float = Field(default=1.0, ge=0.0, le=3.0)
     # A intensidade das crenças (ADR-039).
     intensity: V2IntensitySettings = Field(default_factory=V2IntensitySettings)
+    # O mundo (ADR-039).
+    world: V2WorldSettings = Field(default_factory=V2WorldSettings)
     # A escada do senso de si (ADR-039).
     ladder: V2LadderSettings = Field(default_factory=V2LadderSettings)
     # As categorias (ADR-039).

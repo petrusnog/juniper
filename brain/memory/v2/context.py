@@ -34,7 +34,9 @@ from brain.memory.v2.models import Belief, utcnow
 from brain.memory.v2.pad import octant_words
 from brain.memory.v2.persona import PersonaBook, default_state, render_persona
 from brain.memory.v2.portrait import PortraitBook
+from brain.memory.v2.semantic import semantic_search
 from brain.memory.v2.tone import render_voice
+from brain.memory.v2.world import open_questions
 
 if TYPE_CHECKING:
     from brain.core.agent import ContextProvider
@@ -378,6 +380,15 @@ class V2Context:
             heavy = INTENSITY_FLOOR + (1 - INTENSITY_FLOOR) * self._book.intensity_of(belief)
             return float(hit.score) * heavy * conf.confidence(belief.alpha, belief.beta)
 
+        if self._embedder is not None:  # her open questions about the world, if the subject came up
+            asking = semantic_search(
+                open_questions(self.data, self._book, self.config),
+                vector,
+                model=self._embedder.model_id,
+                top_k=1,
+                threshold=self._relevance,
+            )
+            hits = [*hits, *(h for h in asking if all(h.item.id != x.item.id for x in hits))]
         ranked = sorted(hits, key=lambda h: (-weight(h), h.item.id))
         return [h.item for h in ranked[:MAX_OPINIONS]]
 

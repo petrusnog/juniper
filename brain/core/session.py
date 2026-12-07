@@ -33,6 +33,16 @@ MESSAGE_OVERHEAD_TOKENS = 4
 
 
 @dataclass(frozen=True)
+class WebRead:
+    """What one ``web_search`` or ``web_fetch`` brought back in a turn (ADR-039, section 8). It is
+    third-party text: only the dream reads it, as data, to build beliefs about the world."""
+
+    tool: str
+    target: str  # the query, or the URL
+    text: str
+
+
+@dataclass(frozen=True)
 class Turn:
     """One finished exchange: what the user typed and the final text Juniper answered.
 
@@ -51,6 +61,8 @@ class Turn:
     # Her reply leaked machinery (T-165, core/leak_audit.py). ``assistant`` is then empty: the
     # user's words still count, but nothing she said in that turn reaches long-term memory.
     leaked: bool = False
+    # The web reads of the turn (``web_search``/``web_fetch``), kept for the night's world layer.
+    consultations: tuple[WebRead, ...] = ()
 
 
 def load_system_prompt(path: Path = PERSONA_PATH) -> str:
