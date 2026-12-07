@@ -52,7 +52,14 @@ def psychedelia(*, first_used_tools: bool = False) -> list[SessionMaterial]:
 
 
 def confirming(**changes: Any) -> dict[str, Any]:
-    return new(STATEMENT, ["S1:t1"], topic="música", confirms=True, **changes)
+    return new(
+        STATEMENT,
+        ["S1:t1"],
+        category="música",
+        category_definition="Gostos e fazeres musicais",
+        confirms=True,
+        **changes,
+    )
 
 
 # --- the reference conversation -----------------------------------------------------------------
@@ -75,7 +82,12 @@ async def test_his_you_are_right_confirms_her_hypothesis_with_weight_four() -> N
 
 async def test_what_only_she_said_is_not_evidence_without_his_confirmation() -> None:
     # the model cites his question (t0); her details in the reply are context, never evidence
-    proposal = new("Acho que o Petrus aprendeu com a Abbey Road.", ["S1:t0"], topic="música")
+    proposal = new(
+        "Acho que o Petrus aprendeu com a Abbey Road.",
+        ["S1:t0"],
+        category="música",
+        category_definition="Gostos e fazeres musicais",
+    )
     ctx = ctx_for(Reflector({"proposals": [proposal]}), psychedelia())
     await reflect(ctx)
     (belief,) = ctx.data.beliefs.list()
@@ -99,7 +111,13 @@ async def test_her_context_cannot_be_cited_as_evidence() -> None:
 
 
 async def test_confirms_without_a_reply_to_confirm_is_refused() -> None:
-    proposal = new(STATEMENT, ["S1:t0"], topic="música", confirms=True)  # t0 answers nothing
+    proposal = new(
+        STATEMENT,
+        ["S1:t0"],
+        category="música",
+        category_definition="Gostos e fazeres musicais",
+        confirms=True,
+    )  # t0 answers nothing
     ctx = ctx_for(Reflector({"proposals": [proposal]}), psychedelia())
     result = await reflect(ctx)
     assert ctx.data.beliefs.count() == 0 and "confirma_sem_contexto×1" in result.summary

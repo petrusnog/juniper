@@ -625,6 +625,34 @@ class V2IntensitySettings(BaseModel):
         return self
 
 
+class V2CategorySettings(BaseModel):
+    """As categorias das crenças: um nível por camada, sem explosão (ADR-039, seção 4). Pontos de
+    partida a calibrar."""
+
+    # Teto de categorias por camada.
+    cap_user: int = Field(default=12, ge=1, le=100)
+    cap_self: int = Field(default=8, ge=1, le=100)
+    cap_world: int = Field(default=15, ge=1, le=100)
+    # No máximo isto de categorias novas por noite, por camada.
+    max_new_per_night: int = Field(default=1, ge=0, le=10)
+    # A categoria nova nasce provisória: sem `provisional_min` crenças vivas neste prazo, é fundida.
+    provisional_days: int = Field(default=14, ge=1, le=365)
+    provisional_min: int = Field(default=3, ge=1, le=50)
+    # Quantas categorias próximas o código oferece ao modelo, além da lista de nomes.
+    neighbors: int = Field(default=5, ge=1, le=20)
+    # Uma categoria nova precisa ficar abaixo desta similaridade de todas as existentes.
+    new_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
+    # Categorias com centroides mais parecidos que isto são fundidas no sonho.
+    merge_similarity: float = Field(default=0.92, ge=0.0, le=1.0)
+    # Acima disto de crenças vivas, a categoria é sinalizada como grande demais.
+    large: int = Field(default=25, ge=3, le=1000)
+    # Tamanho máximo da definição de uma linha.
+    definition_chars: int = Field(default=120, ge=20, le=400)
+
+    def cap(self, layer: str) -> int:
+        return {"user": self.cap_user, "self": self.cap_self, "world": self.cap_world}[layer]
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -639,6 +667,8 @@ class V2BeliefSettings(BaseModel):
     surprise: float = Field(default=1.0, ge=0.0, le=3.0)
     # A intensidade das crenças (ADR-039).
     intensity: V2IntensitySettings = Field(default_factory=V2IntensitySettings)
+    # As categorias (ADR-039).
+    categories: V2CategorySettings = Field(default_factory=V2CategorySettings)
 
 
 class ConcernDefault(BaseModel):

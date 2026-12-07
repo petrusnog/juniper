@@ -78,7 +78,7 @@ Além da certeza, a crença carrega (ADR-039, seção 3), todos opcionais e com 
 
 | Campo | Vale para | Como nasce |
 |---|---|---|
-| `category` | todas | texto curto (até 40 caracteres); a escolha e o limite de categorias vêm na T-238 |
+| `category` | todas | texto curto (até 40 caracteres); escolhida entre as existentes ([categorias](#categorias-v4)) |
 | `valence` | todas | cinco degraus: −1, −0,5, 0, 0,5, 1 ("muito negativa" … "muito positiva"). O modelo propõe, o código valida (`attributes.py`); outro valor é recusado |
 | `depth` | só `self` | 1, 2 ou 3 (a escada do senso de si, T-240) |
 | `volatility` | só `world` | `noticia`, `atual` ou `estavel` |
@@ -86,6 +86,18 @@ Além da certeza, a crença carrega (ADR-039, seção 3), todos opcionais e com 
 | `intensity` | todas | **só código** (`intensity.py`): a média ponderada de quatro entradas de 0 a 1, a extremidade da valência, a **ativação** (a conversa tocou a crença: `BeliefBook.activate` soma `activation_step`), a **carga emocional** ligada e a **centralidade** |
 
 A ativação é a única entrada que cai sem uso, pela metade a cada `half_life_days` (21): a crença de que ninguém fala perde o peso que vinha de estar na cabeça dela e fica com o que a valência, a carga e a centralidade dão. O valor guardado é um instantâneo; `BeliefBook.intensity_of` calcula o de hoje. O modelo **nunca escreve** `intensity` nem a certeza: `attributes.proposed` descarta qualquer outro campo da proposta. Os pesos e a meia-vida estão em `memory.v2.beliefs.intensity.*`, pontos de partida a calibrar. Nesta task os atributos existem e são calculados; quem os preenche é o sonho, nas tasks seguintes.
+
+### Categorias da Memória V4 {#categorias-v4 kind=classe file=brain/memory/v2/categories.py}
+
+Um nível só, **por camada** (`user`, incluindo as decisões, que vão na categoria fixa «decisões»; `self`; `world`). O modelo só **escolhe**; o `CategoryBook` decide:
+
+1. **Reuso primeiro.** A reflexão da noite recebe, como dado, a lista de categorias de cada camada (com a definição de uma linha) e as mais próximas do assunto do dia (centroide contra o embedding das falas). A resposta é uma categoria existente ou uma proposta nova, na mesma chamada: sem custo extra. O `topic` livre deixou de ser pedido; ele guarda o nome da categoria (a calibração por tema segue funcionando).
+2. **A nova passa por portões**, todos em código: definição de uma linha, camada abaixo do teto (`cap_user` 12, `cap_self` 8, `cap_world` 15), no máximo `max_new_per_night` (1) por camada por noite e similaridade abaixo de `new_similarity` (0,8) com todas as existentes. Se falha, o código atribui a mais próxima e registra o evento `category_forced`. Numa camada vazia que falhou, nasce a categoria «geral».
+3. **Provisória por `provisional_days` (14).** Com menos de `provisional_min` (3) crenças vivas no prazo, o sonho funde as crenças dela na mais próxima e a remove; com 3 ou mais, deixa de ser provisória.
+4. **O sonho consolida** (`consolidate`, no fim da reflexão): funde categorias com centroides acima de `merge_similarity` (0,92), a menor na maior (nunca a «decisões»), e sinaliza a que passa de `large` (25) crenças vivas.
+5. O **centroide** é a média móvel dos embeddings dos membros (`place` ao criar a crença).
+
+Todos os limiares são pontos de partida a calibrar com o embedder real (`memory.v2.beliefs.categories.*`).
 
 ### Metacognição {#metacognicao}
 

@@ -26,6 +26,8 @@ DREAM_WATERMARKS = "dream_watermarks"
 TRANSCRIPT_TURNS = "transcript_turns"
 CALIBRATION = "calibration"
 BELIEF_HISTORY = "belief_history"
+CATEGORIES = "categories"
+PORTRAITS = "portraits"
 PERSONA_ID = "current"
 
 # What a belief is about (ADR-030, section 8): the user, one of his decisions, herself, the world.
@@ -875,6 +877,70 @@ class Calibration:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise V2DataError(f"calibração corrompida: {exc}") from exc
+
+
+# --- categories (ADR-039, section 4) -----------------------------------------------------------
+
+LAYERS = ("user", "self", "world")
+
+
+def layer_of(about: str) -> str:
+    """The layer a belief belongs to: his decisions are part of the ``user`` layer."""
+    return "user" if about == "decision" else about
+
+
+@dataclass
+class Category:
+    """One category of one layer: a name, a one-line definition and the centroid of its members."""
+
+    layer: str
+    name: str
+    definition: str = ""
+    centroid: list[float] = field(default_factory=list)
+    centroid_n: int = 0  # how many embeddings the running mean has seen
+    embedding_model: str = ""
+    provisional: bool = True
+    created_at: datetime = field(default_factory=utcnow)
+    updated_at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.layer}:{self.name}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _choice(self.layer, LAYERS, "layer")
+        _text(self.name, "name")
+        if len(self.name) > MAX_CATEGORY_CHARS:
+            raise V2DataError(f"categoria longa demais (máximo {MAX_CATEGORY_CHARS})")
+        return {
+            "_id": self.id,
+            "layer": self.layer,
+            "name": self.name,
+            "definition": self.definition,
+            "centroid": list(self.centroid),
+            "centroid_n": self.centroid_n,
+            "embedding_model": self.embedding_model,
+            "provisional": self.provisional,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Category:
+        try:
+            return cls(
+                layer=_choice(doc["layer"], LAYERS, "layer"),
+                name=_text(doc["name"], "name"),
+                definition=str(doc.get("definition", "")),
+                centroid=[float(x) for x in doc.get("centroid") or []],
+                centroid_n=int(doc.get("centroid_n", 0)),
+                embedding_model=str(doc.get("embedding_model", "")),
+                provisional=bool(doc.get("provisional", True)),
+                created_at=as_dt(doc.get("created_at", utcnow())),
+                updated_at=as_dt(doc.get("updated_at", utcnow())),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"categoria corrompida: {exc}") from exc
 
 
 # --- the night --------------------------------------------------------------------------------

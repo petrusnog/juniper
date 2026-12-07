@@ -113,6 +113,17 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.beliefs.intensity.w_centrality` | `0.15` | Peso da centralidade (quanto do resto se apoia nela). |
 | `memory.v2.beliefs.intensity.activation_step` | `0.25` | Quanto cada toque da conversa soma à ativação da crença (0 a 1). |
 | `memory.v2.beliefs.intensity.half_life_days` | `21` | Sem uso, a ativação cai pela metade neste tempo. |
+| `memory.v2.beliefs.categories.cap_user` | `12` | Teto de categorias da camada `user` ([ADR-039](../decisions/ADR-039.md)). A calibrar. |
+| `memory.v2.beliefs.categories.cap_self` | `8` | Teto de categorias da camada `self`. |
+| `memory.v2.beliefs.categories.cap_world` | `15` | Teto de categorias da camada `world`. |
+| `memory.v2.beliefs.categories.max_new_per_night` | `1` | Categorias novas por camada por noite. |
+| `memory.v2.beliefs.categories.provisional_days` | `14` | Prazo da categoria provisória para juntar crenças. |
+| `memory.v2.beliefs.categories.provisional_min` | `3` | Crenças vivas que a provisória precisa ter no prazo; senão é fundida. |
+| `memory.v2.beliefs.categories.neighbors` | `5` | Categorias próximas oferecidas ao modelo. |
+| `memory.v2.beliefs.categories.new_similarity` | `0.8` | A categoria nova precisa ficar abaixo desta similaridade de todas as existentes. |
+| `memory.v2.beliefs.categories.merge_similarity` | `0.92` | Acima disto, duas categorias são fundidas no sonho. |
+| `memory.v2.beliefs.categories.large` | `25` | Acima disto de crenças vivas, a categoria é sinalizada. |
+| `memory.v2.beliefs.categories.definition_chars` | `120` | Tamanho máximo da definição de uma linha. |
 | `memory.v2.opinions.always_on` | `2` | Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto com 3 fontes ou mais) entram em toda conversa, como visão geral, **de cada camada** (sobre ele, sobre ela mesma e sobre o mundo), além das que tocam o assunto. 0 desliga. |
 | `memory.v2.concerns.defaults` | cinco itens | O ponto de partida das preocupações (`id`, `name`, `weight` de 0 a 1, `description`): bem-estar do usuário, honestidade, curiosidade, capricho e autonomia do usuário. É carregado no banco na primeira vez; depois quem manda é o usuário (`juniper memory concerns set`), e mudar a lista não sobrescreve o que já existe. |
 | `memory.v2.concerns.max_monthly_change` | `0.05` | Quanto o algoritmo de sonho pode mexer num peso por mês (por item). O usuário não tem teto. |
