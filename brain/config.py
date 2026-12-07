@@ -603,6 +603,28 @@ class V2NightSettings(BaseModel):
         return _hhmm(v, "memory.v2.night.at")
 
 
+class V2IntensitySettings(BaseModel):
+    """A intensidade de uma crença, calculada em código (ADR-039, seção 3). Todos os valores são
+    pontos de partida a calibrar com o uso real."""
+
+    # Pesos das quatro entradas (extremidade da valência, ativação, carga emocional ligada,
+    # centralidade). Só a proporção importa: o código normaliza pela soma.
+    w_extremity: float = Field(default=0.35, ge=0.0, le=1.0)
+    w_activation: float = Field(default=0.35, ge=0.0, le=1.0)
+    w_charge: float = Field(default=0.15, ge=0.0, le=1.0)
+    w_centrality: float = Field(default=0.15, ge=0.0, le=1.0)
+    # Quanto cada vez que a conversa toca a crença soma à ativação (que vai de 0 a 1).
+    activation_step: float = Field(default=0.25, ge=0.0, le=1.0)
+    # Sem uso, a ativação cai pela metade neste tempo.
+    half_life_days: float = Field(default=21.0, ge=1.0, le=3650.0)
+
+    @model_validator(mode="after")
+    def _some_weight(self) -> V2IntensitySettings:
+        if self.w_extremity + self.w_activation + self.w_charge + self.w_centrality <= 0:
+            raise ValueError("ao menos um peso da intensidade precisa ser maior que zero")
+        return self
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -615,6 +637,8 @@ class V2BeliefSettings(BaseModel):
     # Erro de previsão (ADR-030): o peso de uma evidência inferida cresce com a surpresa,
     # peso x (1 + surpresa x |resultado - confiança|). 0 desliga (peso fixo, como na V2).
     surprise: float = Field(default=1.0, ge=0.0, le=3.0)
+    # A intensidade das crenças (ADR-039).
+    intensity: V2IntensitySettings = Field(default_factory=V2IntensitySettings)
 
 
 class ConcernDefault(BaseModel):

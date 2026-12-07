@@ -72,6 +72,21 @@ Cada crença nasce com um a priori fraco (`alpha = beta = 1`, "não sei") e cada
 
 Os valores são um primeiro palpite, ajustáveis em `memory.v2.beliefs.*`.
 
+### Atributos da Memória V4 {#atributos-v4 kind=conceito file=brain/memory/v2/intensity.py}
+
+Além da certeza, a crença carrega (ADR-039, seção 3), todos opcionais e com padrão neutro, de modo que um documento antigo carrega sem mudança:
+
+| Campo | Vale para | Como nasce |
+|---|---|---|
+| `category` | todas | texto curto (até 40 caracteres); a escolha e o limite de categorias vêm na T-238 |
+| `valence` | todas | cinco degraus: −1, −0,5, 0, 0,5, 1 ("muito negativa" … "muito positiva"). O modelo propõe, o código valida (`attributes.py`); outro valor é recusado |
+| `depth` | só `self` | 1, 2 ou 3 (a escada do senso de si, T-240) |
+| `volatility` | só `world` | `noticia`, `atual` ou `estavel` |
+| `superseded_by` | todas | o id da crença que a substituiu; `BeliefBook.supersede` aposenta a antiga e a deixa apontando |
+| `intensity` | todas | **só código** (`intensity.py`): a média ponderada de quatro entradas de 0 a 1, a extremidade da valência, a **ativação** (a conversa tocou a crença: `BeliefBook.activate` soma `activation_step`), a **carga emocional** ligada e a **centralidade** |
+
+A ativação é a única entrada que cai sem uso, pela metade a cada `half_life_days` (21): a crença de que ninguém fala perde o peso que vinha de estar na cabeça dela e fica com o que a valência, a carga e a centralidade dão. O valor guardado é um instantâneo; `BeliefBook.intensity_of` calcula o de hoje. O modelo **nunca escreve** `intensity` nem a certeza: `attributes.proposed` descarta qualquer outro campo da proposta. Os pesos e a meia-vida estão em `memory.v2.beliefs.intensity.*`, pontos de partida a calibrar. Nesta task os atributos existem e são calculados; quem os preenche é o sonho, nas tasks seguintes.
+
 ### Metacognição {#metacognicao}
 
 A Juniper acompanha quando as próprias opiniões se mostram certas ou erradas, por tema: confirmar é um acerto; uma crença que ela **mantinha** e foi negada ou refutada é um erro (um mero palpite descartado, e uma crença que só desbotou, não contam). Num tema em que ela erra muito, uma crença nova **começa mais cética** (o a priori pende para o lado "errada"); um bom histórico não faz crença nova começar mais confiante. É humildade na conta, não só no tom.
