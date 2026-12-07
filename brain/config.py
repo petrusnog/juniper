@@ -653,6 +653,25 @@ class V2CategorySettings(BaseModel):
         return {"user": self.cap_user, "self": self.cap_self, "world": self.cap_world}[layer]
 
 
+class V2PortraitSettings(BaseModel):
+    """Os retratos: a imagem que ela tem do Petrus e de si, versionados (ADR-039, seção 6)."""
+
+    enabled: bool = True
+    # O retrato só é regenerado quando tantas crenças entraram, saíram ou foram superadas desde
+    # a versão anterior (sem isso não há chamada ao modelo nem versão nova).
+    min_changes: int = Field(default=2, ge=1, le=50)
+    # O primeiro retrato espera ao menos tantas crenças mantidas.
+    min_beliefs: int = Field(default=3, ge=1, le=50)
+    # Quantas crenças (as de maior peso) o modelo lê para escrever o retrato.
+    max_beliefs: int = Field(default=20, ge=3, le=100)
+    # Tamanho de cada retrato, em palavras.
+    words_user: int = Field(default=150, ge=30, le=600)
+    words_self: int = Field(default=100, ge=30, le=600)
+
+    def words(self, layer: str) -> int:
+        return self.words_self if layer == "self" else self.words_user
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -814,7 +833,7 @@ class V2OpinionSettings(BaseModel):
 
     # Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto de 3 fontes ou mais)
     # entram em toda conversa, além das que tocam o assunto. 0 desliga.
-    always_on: int = Field(default=2, ge=0, le=5)
+    always_on: int = Field(default=0, ge=0, le=5)
 
 
 class V2RefineSettings(BaseModel):
@@ -835,7 +854,7 @@ class MemoryV2Settings(BaseModel):
     # Liga a V2 inteira. Exige `memory.session.store: mongo`. Desligada, nada muda em relação à v1.
     enabled: bool = False
     # Teto (estimado) do bloco da V2 no prompt da conversa.
-    max_tokens: int = Field(default=600, ge=100, le=8000)
+    max_tokens: int = Field(default=900, ge=100, le=8000)
     night: V2NightSettings = Field(default_factory=V2NightSettings)
     beliefs: V2BeliefSettings = Field(default_factory=V2BeliefSettings)
     opinions: V2OpinionSettings = Field(default_factory=V2OpinionSettings)
@@ -843,6 +862,7 @@ class MemoryV2Settings(BaseModel):
     concerns: V2ConcernSettings = Field(default_factory=V2ConcernSettings)
     affect: V2AffectSettings = Field(default_factory=V2AffectSettings)
     persona: V2PersonaSettings = Field(default_factory=V2PersonaSettings)
+    portrait: V2PortraitSettings = Field(default_factory=V2PortraitSettings)
 
 
 class MemorySettings(BaseModel):

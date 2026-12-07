@@ -96,7 +96,7 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `dashboard.session_hours` | `12` | Quanto tempo vale o login antes de pedir o token de novo. |
 | `dashboard.allowed_hosts` | vazio | Nomes de host aceitos além de IPs, `localhost` e `*.ts.net` (defesa contra DNS rebinding). |
 | `memory.v2.enabled` | `false` | Liga a **Memória V2** ([ADR-017](../decisions/ADR-017.md)): crenças, sentimentos, interesses e personalidade viva. Exige `memory.session.store: mongo`; com arquivos, ligar é recusado com uma mensagem clara. Desligada, nada muda em relação à memória de longo prazo. |
-| `memory.v2.max_tokens` | `600` | Teto (estimado) do bloco da V2 no prompt da conversa. |
+| `memory.v2.max_tokens` | `900` | Teto (estimado) do bloco da V2 no prompt da conversa. |
 | `memory.v2.night.at` | `"03:00"` | Hora diária (HH:MM, fuso do agente) do algoritmo de sonho, o "inconsciente". |
 | `memory.v2.night.max_tokens` | `300000` | Orçamento de tokens de LLM por sonho; estourou, o resto fica para o sonho seguinte. |
 | `memory.v2.night.max_minutes` | `45` | Orçamento de minutos por sonho. |
@@ -124,7 +124,13 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.beliefs.categories.merge_similarity` | `0.92` | Acima disto, duas categorias são fundidas no sonho. |
 | `memory.v2.beliefs.categories.large` | `25` | Acima disto de crenças vivas, a categoria é sinalizada. |
 | `memory.v2.beliefs.categories.definition_chars` | `120` | Tamanho máximo da definição de uma linha. |
-| `memory.v2.opinions.always_on` | `2` | Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto com 3 fontes ou mais) entram em toda conversa, como visão geral, **de cada camada** (sobre ele, sobre ela mesma e sobre o mundo), além das que tocam o assunto. 0 desliga. |
+| `memory.v2.opinions.always_on` | `0` | Quantas das crenças mais firmes (faixa "tenho bastante certeza") entram em toda conversa, como visão geral, **de cada camada**, além das que tocam o assunto. Desligado por padrão: o retrato (`memory.v2.portrait.*`) ocupa esse lugar. |
+| `memory.v2.portrait.enabled` | `true` | Liga os retratos do Petrus e dela, versionados e regenerados no sonho ([ADR-039](../decisions/ADR-039.md)). |
+| `memory.v2.portrait.min_changes` | `2` | Crenças que precisam ter entrado, saído ou sido superadas desde o retrato anterior para ele ser reescrito; sem isso não há chamada nem versão nova. |
+| `memory.v2.portrait.min_beliefs` | `3` | Crenças mantidas que o primeiro retrato espera. |
+| `memory.v2.portrait.max_beliefs` | `20` | Crenças de maior peso que o modelo lê para escrever o retrato. |
+| `memory.v2.portrait.words_user` | `150` | Tamanho do retrato do Petrus, em palavras. |
+| `memory.v2.portrait.words_self` | `100` | Tamanho do retrato dela, em palavras. |
 | `memory.v2.concerns.defaults` | cinco itens | O ponto de partida das preocupações (`id`, `name`, `weight` de 0 a 1, `description`): bem-estar do usuário, honestidade, curiosidade, capricho e autonomia do usuário. É carregado no banco na primeira vez; depois quem manda é o usuário (`juniper memory concerns set`), e mudar a lista não sobrescreve o que já existe. |
 | `memory.v2.concerns.max_monthly_change` | `0.05` | Quanto o algoritmo de sonho pode mexer num peso por mês (por item). O usuário não tem teto. |
 | `memory.v2.concerns.min_impact` | `0.8` | Impacto mínimo de um evento para a noite mexer num peso. |

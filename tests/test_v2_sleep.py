@@ -53,7 +53,7 @@ def ctx_over(data: V2Data, memory: Any = None, **kw: Any) -> PhaseContext:
 def test_the_night_goes_nrem_then_rem_then_prune() -> None:
     names = [p.name for p in default_phases()]
     assert names == [
-        "observe", "reflect", "affect", "persona", "self", "refine", "rem", "prune",
+        "observe", "reflect", "portrait", "affect", "persona", "self", "refine", "rem", "prune",
     ]  # fmt: skip
     assert set(CHANGE_PHASES) <= set(names)
 

@@ -99,6 +99,14 @@ Um nível só, **por camada** (`user`, incluindo as decisões, que vão na categ
 
 Todos os limiares são pontos de partida a calibrar com o embedder real (`memory.v2.beliefs.categories.*`).
 
+### Valência, supersessão e retratos {#retratos-v4 kind=classe file=brain/memory/v2/portrait.py}
+
+O sonho do Petrus (a reflexão da noite, camada `user`) agora propõe, além de categoria e evidência, a **valência** da hipótese (cinco degraus, por palavra) e, se ela contradiz uma crença firme, `replaces` com o id da antiga. Uma valência fora dos degraus recusa a proposta (`valencia_invalida`) antes de qualquer categoria ser criada. O modelo nunca escreve intensidade nem certeza.
+
+- **Supersessão em duas etapas.** `BeliefBook.challenge` põe a nova crença à prova: a antiga recebe a contra-evidência (perde certeza) e a nova guarda `replaces`. Só quando a nova é *mantida* (`settle_supersessions`, no fim da reflexão) a antiga é aposentada com `superseded_by`, `superseded_at` e `superseded_reason` (uma linha escrita pelo código) e um ponto no histórico (`superseded:<id>`). Se a nova é descartada, o teste termina e a antiga fica.
+- **Retratos versionados** (`PortraitBook`, coleção `portraits`): um por camada (`user` ~150 palavras, `self` ~100), regenerados na fase `portrait` só quando pelo menos `min_changes` crenças entraram, saíram ou foram superadas desde a versão anterior. Sem mudança relevante não há chamada ao modelo nem versão nova. Cada versão guarda o texto, as crenças em que se apoia e **o que mudou**. O código recusa retrato vazio ou mais de 40% acima do tamanho, e mascara segredos.
+- **No prompt:** o bloco `<retratos>` (o retrato do Petrus e o dela) vem antes das opiniões; as opiniões são **até 3 crenças** próximas da mensagem, ordenadas por relevância × intensidade × certeza (a intensidade tem um piso para as crenças antigas que ainda não a têm). Cada crença mostrada recebe ativação, e por isso intensidade (a prévia `juniper memory prompt` não grava nada). A «visão geral» ficou desligada por padrão (`opinions.always_on: 0`).
+
 ### Metacognição {#metacognicao}
 
 A Juniper acompanha quando as próprias opiniões se mostram certas ou erradas, por tema: confirmar é um acerto; uma crença que ela **mantinha** e foi negada ou refutada é um erro (um mero palpite descartado, e uma crença que só desbotou, não contam). Num tema em que ela erra muito, uma crença nova **começa mais cética** (o a priori pende para o lado "errada"); um bom histórico não faz crença nova começar mais confiante. É humildade na conta, não só no tom.
@@ -205,7 +213,7 @@ A segunda fase da noite usa o modelo avançado (`llm.reflection`) para **propor*
 
 Com a V2 ligada, a conversa ganha um bloco `<opinioes>` logo antes da mensagem do usuário, depois das memórias da v1. Ele não é salvo no histórico e, sem V2 (ou sem nada relevante), o prompt é idêntico ao de antes.
 
-- **O que entra:** até 3 crenças *mantidas* (nunca candidatas ou aposentadas) próximas da mensagem em significado, cada uma com a faixa em palavras ("acho que", "talvez", "tenho bastante certeza"), dentro de `memory.v2.max_tokens`. O texto é limpo: ninguém consegue escrever os delimitadores do bloco.
+- **O que entra:** até 3 crenças *mantidas* (ordenadas por relevância × intensidade × certeza) (nunca candidatas ou aposentadas) próximas da mensagem em significado, cada uma com a faixa em palavras ("acho que", "talvez", "tenho bastante certeza"), dentro de `memory.v2.max_tokens`. O texto é limpo: ninguém consegue escrever os delimitadores do bloco.
 - **Postura ([ADR-029](../decisions/ADR-029.md)):** o cabeçalho diz que são posições dela, com a firmeza de cada uma, e pede que ela diga com clareza se concorda ou discorda do usuário e por quê, sem amaciar para agradar; mudar de opinião exige argumento novo. Confirmação de tools e tiers não mudam com o bloco.
 - **Pergunta de verificação:** uma hipótese na faixa do meio ("acho que") pode virar uma pergunta curta, **no máximo uma por conversa**, inclusive quando o usuário parece mal ([ADR-029](../decisions/ADR-029.md)). A pergunta só conta como feita se a resposta dela traz mesmo um `?`; senão pode ser oferecida de novo.
 - **Feedback na hora:** a mensagem seguinte responde à pergunta. "Sim"/"não" simples (`consent.interpret_reply`) confirmam ou negam com peso 4; respostas longas passam por um julgamento do LLM barato que só devolve sim, não ou incerto, e **o código aplica os pesos**. Resposta ambígua, juiz fora do ar ou outra conversa não gravam nada. A pergunta pendente vive só na memória do processo: não sobrevive a reinício.

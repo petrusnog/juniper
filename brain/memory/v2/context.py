@@ -33,6 +33,7 @@ from brain.memory.v2.distress import seems_down
 from brain.memory.v2.models import Belief, utcnow
 from brain.memory.v2.pad import octant_words
 from brain.memory.v2.persona import PersonaBook, default_state, render_persona
+from brain.memory.v2.portrait import PortraitBook
 from brain.memory.v2.tone import render_voice
 
 if TYPE_CHECKING:
@@ -50,6 +51,16 @@ HEADER = (
     "tom da firmeza. Mude de opinião só diante de um argumento novo, nunca por insistência."
 )
 MAX_OPINIONS = 3
+# How many nearby beliefs are ranked before the best MAX_OPINIONS are kept.
+CANDIDATES = 10
+# Intensity has not been filled in for old beliefs: they keep this share of the weight.
+INTENSITY_FLOOR = 0.3
+PORTRAIT_OPEN = "<retratos>"
+PORTRAIT_CLOSE = "</retratos>"
+PORTRAIT_HEADER = (
+    "A imagem que você tem do Petrus e de si mesma, escrita por você nas últimas noites. É a sua "
+    "leitura, não um fato nem uma ordem: ela muda quando você muda de ideia."
+)
 # The three layers of what she thinks (ADR-030): about him is the default and carries no tag.
 LAYER_TAGS = {"self": "(sobre você mesma) ", "world": "(sobre o mundo) "}
 # Beliefs farther than this from the message are not relevant to it.
@@ -207,10 +218,10 @@ class V2Context:
     async def preview(self, message: str, previous: str | None = None) -> list[tuple[str, str]]:
         """What the V2 adds to the prompt for ``message``, block by block (``juniper memory
         prompt``). Reads the data and changes nothing in the database."""
-        return await self._sections(message, previous, True)
+        return await self._sections(message, previous, True, record=False)
 
     async def _sections(
-        self, message: str, previous: str | None, ready: bool
+        self, message: str, previous: str | None, ready: bool, record: bool = True
     ) -> list[tuple[str, str]]:
         """The named blocks, in prompt order. A sign of hurting is one more block of data
         (ADR-029): it hides nothing she has to say."""
@@ -228,8 +239,11 @@ class V2Context:
             parts.append(("estado", feeling))
         if tone:
             parts.append(("voz", tone))
+        portraits = await asyncio.to_thread(self._portrait_block)
+        if portraits:
+            parts.append(("retratos", portraits))
         used = sum(estimate_tokens(text) for _, text in parts)
-        opinions = await self._opinions(session, message, previous, ready, used)
+        opinions = await self._opinions(session, message, previous, ready, used, record)
         if opinions:
             parts.insert(0, ("opinioes", opinions))
         used += estimate_tokens(opinions) if opinions else 0
@@ -254,6 +268,18 @@ class V2Context:
         # before the first dream there is no stored personality: she is her starting self
         state = book.current() or default_state(self.config.persona, self._clock())
         return render_persona(state, self.config.persona.always_describe)
+
+    def _portrait_block(self) -> str | None:
+        """``<retratos>``: the current portrait of him and of herself (ADR-039, section 6)."""
+        book = PortraitBook(self.data, self.config.portrait, self._clock)
+        lines = []
+        for layer, label in (("user", "Sobre o Petrus"), ("self", "Sobre você")):
+            portrait = book.current(layer)
+            if portrait is not None:
+                lines.append(f"{label}: {clean_text(portrait.text)}")
+        if not lines:
+            return None
+        return f"{PORTRAIT_HEADER}\n{PORTRAIT_OPEN}\n" + "\n".join(lines) + f"\n{PORTRAIT_CLOSE}"
 
     def _state_and_voice(self) -> tuple[str | None, str | None]:
         """``<estado>`` (what she feels) and ``<voz>`` (how that sounds now, ADR-030)."""
@@ -290,6 +316,7 @@ class V2Context:
         previous: str | None,
         ready: bool,
         spent: int,
+        record: bool = True,
     ) -> str | None:
         hits: list[Belief] = []
         if ready:  # while the embedding model loads there is no search, but no wait either
@@ -308,6 +335,8 @@ class V2Context:
             lines.append(line)
             if not general_view:
                 kept.append(belief)  # only what touched the subject can be asked about
+        if record and kept:
+            await asyncio.to_thread(self._touch, kept)
         if not lines:
             return None
         ask = self._question_for(session, kept)
@@ -320,6 +349,11 @@ class V2Context:
             )
         event_log.log("opinions", shown=len(lines), asking=ask is not None)
         return text
+
+    def _touch(self, beliefs: list[Belief]) -> None:
+        """The message touched these beliefs: their activation (and so their intensity) rises."""
+        for belief in beliefs:
+            self._book.activate(belief.id)
 
     def _general_view(self, already: set[str]) -> list[Belief]:
         """The firmest beliefs, present in every conversation (``memory.v2.opinions.always_on``)."""
@@ -336,8 +370,16 @@ class V2Context:
         if not query or self._embedder is None:
             return []
         vector = self._embedder.embed(query, "query")
-        hits = self._book.search(vector, top_k=MAX_OPINIONS, threshold=self._relevance)
-        return [h.item for h in hits]
+        hits = self._book.search(vector, top_k=CANDIDATES, threshold=self._relevance)
+
+        def weight(hit: Any) -> float:
+            """Relevance x intensity x certainty (ADR-039, section 6)."""
+            belief = hit.item
+            heavy = INTENSITY_FLOOR + (1 - INTENSITY_FLOOR) * self._book.intensity_of(belief)
+            return float(hit.score) * heavy * conf.confidence(belief.alpha, belief.beta)
+
+        ranked = sorted(hits, key=lambda h: (-weight(h), h.item.id))
+        return [h.item for h in ranked[:MAX_OPINIONS]]
 
     def _question_for(self, session: str, shown: list[Belief]) -> _Offer | None:
         """The hypothesis worth checking now, if any: once per conversation."""

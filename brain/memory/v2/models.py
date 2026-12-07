@@ -250,6 +250,11 @@ class Belief:
     depth: int | None = None  # self only: 1 observation, 2 pattern, 3 identity
     volatility: str | None = None  # world only: how fast what it says goes stale
     superseded_by: str | None = None  # the id of the belief that replaced it
+    superseded_at: datetime | None = None  # when it was replaced
+    superseded_reason: str = ""  # why, in a line written by the code
+    replaces: str | None = (
+        None  # a new belief that is on trial to replace this one (a pending link)
+    )
     # The inputs of ``intensity`` (all computed by code, never written by the model) and the
     # snapshot of the last computation. ``activated_at`` is when the conversation last touched it.
     activation: float = 0.0
@@ -316,6 +321,9 @@ class Belief:
             "depth": self.depth,
             "volatility": self.volatility,
             "superseded_by": self.superseded_by,
+            "superseded_at": self.superseded_at,
+            "superseded_reason": self.superseded_reason,
+            "replaces": self.replaces,
             "activation": round(self.activation, 6),
             "charge": round(self.charge, 6),
             "centrality": round(self.centrality, 6),
@@ -350,6 +358,9 @@ class Belief:
                 depth=None if doc.get("depth") is None else int(doc["depth"]),
                 volatility=doc.get("volatility"),
                 superseded_by=doc.get("superseded_by"),
+                superseded_at=_opt_dt(doc.get("superseded_at")),
+                superseded_reason=str(doc.get("superseded_reason") or ""),
+                replaces=doc.get("replaces"),
                 activation=float(doc.get("activation", 0.0)),
                 charge=float(doc.get("charge", 0.0)),
                 centrality=float(doc.get("centrality", 0.0)),
@@ -941,6 +952,54 @@ class Category:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise V2DataError(f"categoria corrompida: {exc}") from exc
+
+
+# --- portraits (ADR-039, section 6) -------------------------------------------------------------
+
+
+@dataclass
+class Portrait:
+    """One version of the picture she has of a layer (``user`` or ``self``), with what changed."""
+
+    layer: str
+    version: int
+    text: str
+    changed: str = ""  # what moved since the previous version, in a line
+    basis: list[str] = field(default_factory=list)  # the ids of the beliefs it was written from
+    at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.layer}:v{self.version:06d}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _choice(self.layer, ("user", "self"), "layer")
+        _text(self.text, "text")
+        if self.version < 1:
+            raise V2DataError("a versão do retrato começa em 1")
+        return {
+            "_id": self.id,
+            "layer": self.layer,
+            "version": self.version,
+            "text": self.text,
+            "changed": self.changed,
+            "basis": list(self.basis),
+            "at": self.at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Portrait:
+        try:
+            return cls(
+                layer=_choice(doc["layer"], ("user", "self"), "layer"),
+                version=int(doc["version"]),
+                text=_text(doc["text"], "text"),
+                changed=str(doc.get("changed", "")),
+                basis=[str(x) for x in doc.get("basis") or []],
+                at=as_dt(doc["at"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"retrato corrompido: {exc}") from exc
 
 
 # --- the night --------------------------------------------------------------------------------
