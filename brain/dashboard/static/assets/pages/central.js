@@ -35,8 +35,8 @@ function beliefs(page, onPick, detailBox) {
     h("button", { type: "button", class: "row-item belief", onclick: () => onPick(b.id) },
       h("span", { class: "kind", text: b.statement }),
       badge(b.words),
-      bar(b.confidence, "pos"),
-      h("span", { class: "muted small", text: `${Math.round(b.confidence * 100)}% · ${b.sources} fonte(s)` }),
+      bar(b.certainty.fraction, "pos"),
+      h("span", { class: "muted small", text: `${Math.round(b.certainty.fraction * 100)}% · ${b.sources} fonte(s)` }),
     )));
 }
 

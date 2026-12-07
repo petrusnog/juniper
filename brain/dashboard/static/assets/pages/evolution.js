@@ -1,5 +1,6 @@
 // How she changes (ADR-030): the voice now, the mood in PAD, each aspect over time with the
-// conversations that moved it, and the confidence curve of each belief by layer.
+// conversations that moved it, and the confidence curve of each belief by layer. The Memória V4
+// adds the week, the categories, the versioned portraits and the ladder of the sense of self.
 import { api } from "/assets/api.js";
 import { lineChart } from "/assets/charts.js";
 import { badge, bar, card, clear, empty, h, when } from "/assets/ui.js";
@@ -99,6 +100,78 @@ async function traitsCard() {
     h("p", { class: "muted small", text: `${data.words?.join(" ") || ""}` }), chart, why);
 }
 
+const VALENCE = { "-1": "muito negativa", "-0.5": "negativa", "0": "neutra", "0.5": "positiva", "1": "muito positiva" };
+const DEPTH = { 1: "Nível 1 · observação", 2: "Nível 2 · padrão ou valor", 3: "Nível 3 · identidade ou tensão" };
+
+// The certainty bar and its words come from the same number (the API sends both).
+function certainty(b) {
+  const pct = Math.round(b.certainty.fraction * 100);
+  return h("span", { class: "certainty", title: `${b.certainty.label} · ${pct}%` },
+    bar(b.certainty.fraction), h("span", { class: "muted small", text: `${pct}%` }));
+}
+
+async function categoriesCard() {
+  const data = await api("/evolution/categories");
+  return card("Categorias por camada",
+    h("p", { class: "muted small", text: "Um nível só por camada, com teto. Valência e intensidade são a média das crenças vivas." }),
+    ...LAYERS.map(([id, name]) => {
+      const layer = data[id];
+      return h("div", {},
+        h("h3", { text: `${name} · ${layer.count} de ${layer.cap}` }),
+        layer.categories.length
+          ? h("div", { class: "list" }, ...layer.categories.map((c) => h("div", { class: "row", title: c.definition },
+            h("span", { text: c.name }),
+            h("span", {}, c.provisional ? badge("provisória") : null, c.large ? badge("grande", "live") : null),
+            h("span", { class: "muted small", text: `${c.beliefs} crença(s) · valência ${c.valence.toFixed(2)} · intensidade ${c.intensity.toFixed(2)}` }),
+            bar(c.intensity))))
+          : empty("Nenhuma categoria nesta camada ainda."),
+      );
+    }),
+  );
+}
+
+async function portraitsCard() {
+  const box = h("div", {});
+  const chips = h("div", { class: "chips" });
+  async function draw(layer) {
+    const data = await api("/evolution/portraits", { layer });
+    clear(chips).append(...[["user", "Do Petrus"], ["self", "Dela"]].map(([id, name]) => chip(name, layer === id, () => draw(id))));
+    clear(box).append(...(data.items.length
+      ? data.items.map((p) => h("div", { class: "card detail" },
+        h("p", { class: "label", text: `Versão ${p.version} · ${when(p.at)} · ${p.beliefs} crença(s)` }),
+        h("p", { text: p.text }),
+        p.changed ? h("p", { class: "muted small", text: `O que mudou: ${p.changed}` }) : null))
+      : [empty("Ainda não há retrato: ele nasce quando houver crenças suficientes.")]));
+  }
+  await draw("user");
+  return card("Retratos versionados", chips, box);
+}
+
+async function ladderCard() {
+  const data = await api("/evolution/ladder");
+  const tree = (b) => h("div", { class: "card detail" },
+    h("p", {}, b.statement, " ", badge(b.words, "live")),
+    h("p", { class: "muted small", text: `${b.turns.length} turno(s) em ${b.days} dia(s)${b.corroboration.length ? ` · corroborada por ${b.corroboration.length}` : ""}` }),
+    b.supports.length ? h("ul", { class: "plain" }, ...b.supports.map((s) => h("li", { text: `apoia-se em: ${s.statement}` }))) : null,
+    b.tensions.length ? h("ul", { class: "plain" }, ...b.tensions.map((t) => h("li", { text: `tensão com: ${t.statement}` }))) : null);
+  return card("A escada do senso de si",
+    h("p", { class: "muted small", text: "Toda crença sobre ela cita ao menos um turno; as de nível 2 e 3 mostram de que se apoiam." }),
+    ...["3", "2", "1"].map((level) => h("div", {},
+      h("h3", { text: DEPTH[level] }),
+      data.levels[level]?.length ? h("div", {}, ...data.levels[level].map(tree)) : empty("Nenhuma ainda."))));
+}
+
+async function weekCard() {
+  const w = await api("/evolution/week");
+  const parts = [["new", "novas"], ["reinforced", "reforçadas"], ["weakened", "enfraquecidas"], ["superseded", "superadas"], ["merged", "fundidas"]];
+  return card("O que mudou esta semana",
+    h("p", { class: "muted small", text: parts.map(([k, n]) => `${w.counts[k]} ${n}`).join(" · ") }),
+    ...parts.map(([k, n]) => w[k].length
+      ? h("div", {}, h("h3", { text: n }), h("ul", { class: "plain" }, ...w[k].map((x) =>
+        h("li", { text: typeof x === "string" ? x : `${x.statement}${x.reason ? ` (${x.reason})` : ""}` }))))
+      : null));
+}
+
 async function beliefsCard() {
   const list = h("div", {});
   const panel = h("div", { class: "card detail", "aria-live": "polite" }, empty("Escolha uma crença para ver a curva de confiança."));
@@ -110,6 +183,7 @@ async function beliefsCard() {
     clear(panel).append(
       h("h3", { text: b.statement }),
       h("p", { class: "muted small", text: `${b.words} · ${Math.round(b.confidence * 100)}% · ${b.sources} fonte(s) · ${b.status}` }),
+      h("p", { class: "muted small", text: `categoria ${b.category || "—"} · valência ${VALENCE[String(b.valence)] || "neutra"} · intensidade ${b.intensity.toFixed(2)}${b.superseded_by ? " · superada por outra crença" : ""}` }),
       b.domains.length ? h("p", {}, h("span", { class: "label", text: "Sites que dizem: " }), b.domains.join(", ")) : null,
       h("p", { class: "label", text: "A confiança ao longo do tempo" }),
       b.history.length > 1
@@ -127,7 +201,10 @@ async function beliefsCard() {
     if (!data.items.length) list.append(empty("Nenhuma crença nesta camada ainda."));
     for (const b of data.items) {
       list.append(h("button", { type: "button", class: "row link", onclick: () => show(b.id) },
-        h("span", { text: b.statement }), h("span", {}, badge(b.words, b.status === "retired" ? "" : "live")), bar(b.confidence)));
+        h("span", { text: b.statement }),
+        h("span", {}, badge(b.words, b.status === "retired" ? "" : "live"), b.category ? badge(b.category) : null, b.depth ? badge(`nível ${b.depth}`) : null, b.volatility ? badge(b.volatility) : null),
+        h("span", { class: "muted small", text: b.valence ? VALENCE[String(b.valence)] : "" }),
+        certainty(b)));
     }
   }
   await draw();
@@ -137,7 +214,7 @@ async function beliefsCard() {
 export async function render() {
   const root = h("div", {});
   root.append(h("h1", { text: "Evolução" }), h("p", { class: "muted", text: "Como ela muda: humor, personalidade e crenças, com o que moveu cada passo." }));
-  for (const build of [voiceCard, moodCard, traitsCard, beliefsCard]) {
+  for (const build of [voiceCard, moodCard, traitsCard, weekCard, categoriesCard, portraitsCard, ladderCard, beliefsCard]) {
     try {
       root.append(await build());
     } catch (error) {

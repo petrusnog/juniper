@@ -132,6 +132,8 @@ juniper memory reindex [--force]
 juniper memory beliefs [--all] [--min-confidence X]   # Memória V2
 juniper memory beliefs show <id>
 juniper memory beliefs forget <id> [--yes]
+juniper memory categories [--camada user|self|world]   # categorias por camada (Memória V4)
+juniper memory portrait [user|self] [--historico]       # o retrato atual ou todas as versões
 juniper memory affect [show <id>|clear]        # sentimentos; show rastreia a origem
 juniper memory study-export [-o arquivo]       # temas e notas de estudo antigos em JSON (só leitura)
 juniper memory journal [--days N]

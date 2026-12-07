@@ -22,13 +22,13 @@ from rich.table import Table
 from brain.clients import voice
 from brain.config import settings
 from brain.memory.errors import MemoryUnavailableError
-from brain.memory.v2 import open_v2_data, require_v2
+from brain.memory.v2 import evolution, open_v2_data, require_v2
 from brain.memory.v2.affect import FORCE_DEGREES, AffectBook
 from brain.memory.v2.beliefs import HELD, BeliefBook
 from brain.memory.v2.concerns import ConcernBook, ConcernError
 from brain.memory.v2.context import state_lines
 from brain.memory.v2.export import export_study
-from brain.memory.v2.models import Belief, JournalEntry
+from brain.memory.v2.models import LAYERS, Belief, JournalEntry
 from brain.memory.v2.pad import OCTANTS, octant_words
 from brain.memory.v2.persona import PersonaBook, PersonaError, drift, persona_lines
 from brain.memory.v2.store import V2Data
@@ -579,6 +579,79 @@ def install(app: typer.Typer, memory_app: typer.Typer, console: Console) -> None
             f"{len(payload['interests'])} tema(s) e {len(payload['study_notes'])} nota(s) "
             f"exportados para {output}.",
         )
+
+    @memory_app.command("categories")
+    def categories(
+        layer: Annotated[
+            Optional[str],  # noqa: UP045
+            typer.Option("--camada", "-c", help="user, self ou world (padrão: as três)."),
+        ] = None,
+    ) -> None:
+        """Mostra as categorias de cada camada: quantas crenças, valência e intensidade médias."""
+        if layer is not None and layer not in LAYERS:
+            voice.say(console, f"Camada inválida: {layer}. Use user, self ou world.", "red")
+            raise typer.Exit(1)
+        data = _open(console)
+        try:
+            overview = evolution.categories_overview(data)
+        finally:
+            data.close()
+        shown = [layer] if layer else list(LAYERS)
+        if not any(overview[name]["categories"] for name in shown):
+            voice.say(console, "Ainda não há categorias: elas nascem quando o sonho forma crenças.")
+            return
+        for name in shown:
+            info = overview[name]
+            table = Table(title=f"{name} · {info['count']} de {info['cap']}", header_style="bold")
+            for column in ("Categoria", "Crenças", "Valência", "Intensidade", "Estado"):
+                table.add_column(column, overflow="fold")
+            for row in info["categories"]:
+                state = ", ".join(
+                    x
+                    for x in (
+                        "provisória" if row["provisional"] else "",
+                        "grande" if row["large"] else "",
+                    )
+                    if x
+                )
+                table.add_row(
+                    row["name"],
+                    str(row["beliefs"]),
+                    f"{row['valence']:+.2f}",
+                    f"{row['intensity']:.2f}",
+                    state or "-",
+                )
+            console.print(table)
+            if info["uncategorised"]:
+                console.print(f"  {info['uncategorised']} crença(s) ainda sem categoria.")
+
+    @memory_app.command("portrait")
+    def portrait(
+        layer: Annotated[
+            str, typer.Argument(help="De quem: user (o Petrus) ou self (ela).")
+        ] = "user",
+        history: Annotated[
+            bool, typer.Option("--historico", "-h", help="Mostra todas as versões.")
+        ] = False,
+    ) -> None:
+        """Mostra o retrato atual (e, com --historico, as versões e o que mudou em cada uma)."""
+        if layer not in ("user", "self"):
+            voice.say(console, "Use user (o Petrus) ou self (ela).", "red")
+            raise typer.Exit(1)
+        data = _open(console)
+        try:
+            versions = evolution.portraits(data, layer, limit=0 if history else 1)
+        finally:
+            data.close()
+        if not versions:
+            voice.say(console, "Ainda não escrevi esse retrato: preciso de mais crenças.")
+            return
+        for item in versions:
+            console.print(f"[bold]Versão {item['version']}[/bold] · {_local(item['at'])}")
+            console.print(item["text"], markup=False, highlight=False)
+            if item["changed"]:
+                console.print(f"  O que mudou: {item['changed']}", markup=False, highlight=False)
+            console.print()
 
     @memory_app.command("prompt")
     def prompt(

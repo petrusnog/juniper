@@ -30,7 +30,7 @@ from brain.memory.v2.attributes import parse_valence
 from brain.memory.v2.beliefs import LIVE, BeliefBook
 from brain.memory.v2.categories import DECISIONS, CategoryBook
 from brain.memory.v2.guards import Rejection, check_belief, in_her_voice, reasons
-from brain.memory.v2.models import Belief, Evidence, V2DataError, layer_of
+from brain.memory.v2.models import Belief, Evidence, JournalEntry, V2DataError, layer_of
 from brain.memory.v2.night import PhaseContext, PhaseResult, SessionMaterial
 from brain.memory.vector import Memory
 
@@ -229,6 +229,16 @@ class BeliefReflectionPhase:
         settled = book.settle_supersessions()
         merged = CategoryBook(ctx.data, ctx.embedder, ctx.config.beliefs.categories, ctx.clock)
         tidy = merged.consolidate()
+        if tidy.merged:  # "o que mudou esta semana" shows the merges (they are not in the data)
+            ctx.data.journal.save(
+                JournalEntry(
+                    "note",
+                    f"Categorias fundidas: {', '.join(f'{a} em {b}' for a, b in tidy.merged)}.",
+                    day=ctx.clock().date().isoformat(),
+                    data={"categories_merged": [f"{a} → {b}" for a, b in tidy.merged]},
+                    at=ctx.clock(),
+                )
+            )
 
         if tally.rejections:
             event_log.log("dream_rejections", phase=self.name, reasons=reasons(tally.rejections))
