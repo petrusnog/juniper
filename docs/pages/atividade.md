@@ -100,7 +100,7 @@ Cobrem a leitura do `.po` (plural, texto fuzzy, linhas longas), o catálogo de f
 ## Para saber mais {#para-saber-mais}
 
 - [Observabilidade](observabilidade.md) (Documentação Técnica): O log técnico (JSONL, um arquivo por dia), `juniper logs`, a captura das requisições HTTP, a rotação diária e a medição de tempo por etapa.
-- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, estudos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
+- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
 - [Auditoria de vazamentos](vazamentos.md) (Documentação Técnica): Como a Juniper registra as respostas em que escapou maquinaria, o que cada registro guarda e como consultar com `juniper vazamentos`.
 - [CLI](cli.md) (Documentação Técnica): Os comandos do `juniper`, o modo remoto e os erros em português.
 - [Configuração](configuracao.md) (Referência): Onde ficam config.yaml e .env, a precedência e a referência de todas as opções.

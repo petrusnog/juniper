@@ -3,9 +3,9 @@ title: Dashboard
 group: Documentação Técnica
 section: Clientes
 order: 27
-description: O painel web da Juniper: memórias, afetos, a evolução (humor, personalidade e crenças), estudos, sonhos, conversas, ocorrências (com exportação em planilha), pesquisa, logs, saúde e custos, tarefas e a gestão de usuários, servido pelo próprio cérebro; só o dono escreve, com confirmação.
+description: O painel web da Juniper: memórias, afetos, a evolução (humor, personalidade e crenças), sonhos, conversas, ocorrências (com exportação em planilha), pesquisa, logs, saúde e custos, tarefas e a gestão de usuários, servido pelo próprio cérebro; só o dono escreve, com confirmação.
 status: pronta
-tags: dashboard web painel memória afetos estudos notas pesquisa sonhos conversas responsivo login cookie csp adr-020
+tags: dashboard web painel memória afetos pesquisa sonhos conversas responsivo login cookie csp adr-020
 ---
 
 > **Nota:** esta página detalha o [ADR-020](../decisions/ADR-020.md). O dashboard é **de leitura**; as exceções são as ações do dono: usuários e credenciais ([ADR-027](../decisions/ADR-027.md)) e ocorrências, memória e tarefas ([ADR-028](../decisions/ADR-028.md)). Código: `brain/dashboard/`.
@@ -52,7 +52,6 @@ O dashboard, o [livro de bolso](index.md#como-e-feita) e o [app do celular](mobi
 | **Evolução** ([ADR-030](../decisions/ADR-030.md)) | **Como ela muda.** (1) *Como estou falando agora*: o octante do humor, o ponto PAD e as ordens de tom que o bloco `<voz>` dá, com o aviso quando o humor está forçado. (2) O **humor no espaço PAD**: três curvas (prazer, ativação, dominância) em 7, 14 ou 30 dias. (3) Os **aspectos da personalidade** (Big Five em 10 aspectos mais a ironia): a linha do traço e a do *jeito de sempre* (que amadurece) ao longo das versões, e, ao escolher uma versão, **"por que mudei"**: as conversas (fala dele e resposta dela, se `dashboard.transcripts` estiver ligado) e o que a marcou. (4) As **crenças por camada** (sobre o Petrus, sobre mim, sobre o mundo): a lista por confiança e, ao escolher uma, a **curva de confiança** no tempo, com a causa de cada ponto e os sites que dizem aquilo. |
 | **Memórias** | Busca e filtros (ativas, substituídas ou todas; brutas ou refinadas; tipo). O detalhe de uma refinada mostra a lembrança (contexto, o que ela sentiu, como ela era, relevância), a linhagem bruta ↔ refinada e as ligações. |
 | **Memória central** | O núcleo da persona, o perfil, a personalidade (com a linha do tempo de cada traço), as crenças com as evidências, as preocupações e o **simulador do prompt**: escreva uma mensagem e veja o que a Memória V2 acrescentaria. |
-| **Estudos** | Os temas (9 por página, com paginação), com passo, posição e intensidade; as notas por passo, as perguntas em aberto e cada nota com incerteza, fonte e data; "Todas as notas" com filtros. |
 | **Sonhos** | Cada execução com horário, status, duração, conversas lidas, tokens gastos e as fases; abaixo, o diário. |
 | **Conversas** | As sessões **pelo título** (o id fica como detalhe; as anteriores ao recurso, pela primeira mensagem), quantos turnos esperam o próximo sonho e a conversa em balões; o dono renomeia na conversa ([Título das conversas](titulos.md)). A resposta dela depois de ferramentas não aparece. Some com `dashboard.transcripts: false`. |
 | **Ocorrências** | Qualquer bug ou comportamento errado que você **registrou** (aqui ou por fala, com a tool `report_issue`), os vazamentos que você marcou com `/vazou` ou «isso vazou» (com as últimas 10 interações) e os que a [auditoria](vazamentos.md) detectou. A lista filtra por origem; o detalhe mostra a sessão, o canal e as mensagens ou o histórico, e cada tela tem o botão **Baixar planilha (.xlsx)**. Nos registros o dono muda o estado e a gravidade, anota e apaga ([Ocorrências e ações](ocorrencias.md)). Precisa do MongoDB: sem ele a tela explica. |

@@ -40,7 +40,6 @@ As mesmas operações dos comandos `juniper memory …`, pelo navegador, só par
 | Memória central | Esquecer uma opinião (crença) | digitar o id |
 | Memória central | Mudar o peso de uma preocupação (0 a 1, fica no histórico dela) | não pede |
 | Memória central | Voltar a personalidade à versão anterior (cria uma versão nova; o histórico fica) | não pede |
-| Estudos (tema) | Esquecer o tema | digitar o id |
 | Afetos | Apagar todos os sentimentos | digitar `sentimentos` |
 
 A confirmação por id é **conferida no servidor**, não só na tela. Cada ação vai ao log (`dashboard`, `op`, `actor`, `target`) sem nenhum texto da memória. `study add` continua só na CLI: o texto de estudo não cabe na *query* dos `POST`.

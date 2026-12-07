@@ -9,7 +9,6 @@ import pytest
 
 from brain.config import (
     MemoryV2Settings,
-    V2KnowledgeSettings,
     V2OpinionSettings,
     V2PersonaSettings,
 )
@@ -102,8 +101,6 @@ def seeded(
 QUIET = {
     "persona": V2PersonaSettings(always_describe=False),
     "opinions": V2OpinionSettings(always_on=0),
-    # Strict knowledge (ADR-031) always brings its rule; tests of "nothing to add" turn it off.
-    "knowledge": V2KnowledgeSettings(strict=False),
 }
 
 

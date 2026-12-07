@@ -100,7 +100,7 @@ Também só `POST` do dono, com as mesmas defesas ([ADR-028](../decisions/ADR-02
 | `POST /api/issues/<id>/note` | `text` | Anota no histórico. |
 | `POST /api/issues/<id>/delete` | `confirm` = o id | Apaga. |
 | `POST /api/memory/facts/<id>/forget` | `confirm` = o id | Esquece a memória e as versões antigas que ela substituiu. |
-| `POST /api/memory/beliefs/<id>/forget` · `interests/<id>/forget` · `notes/<id>/forget` | `confirm` = o id | Apaga a crença, o interesse ou a nota. |
+| `POST /api/memory/beliefs/<id>/forget` | `confirm` = o id | Apaga a crença. |
 | `POST /api/memory/affects/clear` | `confirm=sentimentos` | Apaga todos os sentimentos. |
 | `POST /api/memory/concerns/<id>/weight` | `value` (0 a 1), `reason` | Muda o peso (fica no histórico). |
 | `POST /api/memory/persona/revert` | `to` (versão, opcional) | Volta à versão anterior como uma versão nova. |
@@ -141,8 +141,6 @@ Em `GET /api/occurrences`, `kind=registro` lista os registros (com `state` e `ty
 | `/api/persona` | — | A personalidade atual e o histórico de versões. |
 | `/api/concerns` | — | As preocupações e os pesos. |
 | `/api/core` | — | O núcleo da persona e o perfil. |
-| `/api/interests` | paginação | Temas de estudo com passo, posição e intensidade. |
-| `/api/interests/<id>` | — | Um tema, as notas por passo e as perguntas em aberto. |
 | `/api/notes` | `interest`, `uncertainty`, `source`, `kind`, `q`, paginação | As notas de estudo. |
 | `/api/dreams` | paginação | As execuções do sonho: fases, tokens, erros. |
 | `/api/journal` | `days` (1 a 3650, padrão 30), `kind` | O diário. |
@@ -151,7 +149,7 @@ Em `GET /api/occurrences`, `kind=registro` lista os registros (com `state` e `ty
 | `/api/search` | `q`, `type` (repetível), `limit` (1 a 20, padrão 8) | Pesquisa em memórias, crenças, temas, notas, sentimentos e conversas, por palavras e por significado. |
 | `/api/prompt` | `message`, `previous?` | O simulador: os blocos que a Memória V2 acrescentaria ao prompt para aquela mensagem, com a estimativa de tokens. Não grava nada. |
 
-As rotas `beliefs`, `affects`, `mood`, `persona`, `concerns`, `interests`, `notes`, `dreams` e `journal` dependem da [Memória V2](memoria-v2.md); `memories` depende da [memória de longo prazo](memoria-longo-prazo.md).
+As rotas `beliefs`, `affects`, `mood`, `persona`, `concerns`, `dreams` e `journal` dependem da [Memória V2](memoria-v2.md); `memories` depende da [memória de longo prazo](memoria-longo-prazo.md).
 
 ## Para saber mais {#para-saber-mais}
 
@@ -160,6 +158,6 @@ As rotas `beliefs`, `affects`, `mood`, `persona`, `concerns`, `interests`, `note
 - [Login com MFA](login.md) (Documentação Técnica): O login global com segundo fator (TOTP) que vale para todo cliente da Juniper: CLI, Telegram, dashboard e app.
 - [Servidor WebSocket](servidor.md) (Documentação Técnica): Como o cérebro atende os clientes no modo servidor: autenticação, handshake, conversas ligadas a conexões, turnos, executores, voz, saúde, tarefas diárias e desligamento.
 - [App mobile](mobile.md) (Documentação Técnica): O app Android da Juniper (React Native): conexão, chat de texto, chat de voz contínuo, executor open_url com autoplay de música e o roteiro de aceite no aparelho.
-- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, estudos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
+- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
 - [API WebSocket](protocolo.md) (Referência): Referência completa do protocolo entre os clientes e o cérebro: conexão, envelope, cada mensagem com os seus campos, erros, códigos de fechamento e reconexão.
 - [Integrar com o cérebro](integrar-cliente.md) (Produção): Guia prático para escrever um cliente ou integrar outro sistema à Juniper pela API WebSocket, com um exemplo completo em Python, confirmação, reconexão, executor e a API HTTP.

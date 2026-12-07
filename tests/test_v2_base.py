@@ -52,7 +52,6 @@ def test_the_v2_is_off_by_default_with_the_documented_defaults() -> None:
         10,
     )
     assert v2.night.quiet_minutes == 0  # every unread message enters the next dream
-    assert v2.interests.max_per_night == 10
     assert (v2.affect.enabled, v2.affect.intensity) == (True, 1.0)
     assert (v2.persona.evolves, v2.persona.max_step) == (True, 0.05)
 
@@ -68,7 +67,6 @@ def test_the_v2_is_off_by_default_with_the_documented_defaults() -> None:
         ("AFFECT__INTENSITY", "1.5"),
         ("AFFECT__INTENSITY", "-0.1"),
         ("PERSONA__MAX_STEP", "0.9"),
-        ("INTERESTS__MAX_PER_NIGHT", "99"),
     ],
 )
 def test_v2_options_out_of_range_are_refused(

@@ -71,14 +71,14 @@ def test_every_context_header_is_a_marker() -> None:
     headers = [
         v2.HEADER,
         v2.STATE_HEADER,
-        v2.INTEREST_HEADER,
+        "Um tema da conversa que também é seu. Fale dele se tiver vontade.",
         v2.HURTING_SIGNAL,
         retrieval.HEADER,
         retrieval.PROFILE_HEADER,
     ]
     for header in headers:
         assert clean(header) == "", header[:40]
-    for tag in (v2.OPEN_TAG, v2.STATE_OPEN, v2.INTEREST_OPEN):
+    for tag in (v2.OPEN_TAG, v2.STATE_OPEN, "<interesse>"):
         assert any(m in tag for m in MARKERS), tag
 
 

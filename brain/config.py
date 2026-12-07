@@ -424,25 +424,14 @@ class WebFetchSettings(BaseModel):
     max_chars: int = Field(default=8000, ge=500, le=50_000)
 
 
-class WebDreamSettings(BaseModel):
-    """O estudo do sonho pela web (ADR-031, seção 6)."""
-
-    # Estuda pela web quando houver provedor. Desligado, o estudo volta a ser só do modelo.
-    enabled: bool = True
-    # Teto de aprendizados (buscas) por noite, para caber na cota gratuita.
-    max_searches: int = Field(default=30, ge=0, le=500)
-
-
 class WebSettings(BaseModel):
-    """Web: a memória fala, a web ensina (ADR-031)."""
+    """Web: busca e leitura de páginas (ADR-031, ADR-039)."""
 
     enabled: bool = True
-    # Oferece `web_search` ao modelo na conversa. Ela busca e aprende (grava notas e o tópico);
-    # desligado, só o `learn_topic` fica.
+    # Oferece `web_search` ao modelo na conversa (só leitura: nada vai para a memória).
     chat_search_tool: bool = True
     search: WebSearchSettings = Field(default_factory=WebSearchSettings)
     fetch: WebFetchSettings = Field(default_factory=WebFetchSettings)
-    dream: WebDreamSettings = Field(default_factory=WebDreamSettings)
 
 
 class ToolsSettings(BaseModel):
@@ -607,8 +596,6 @@ class V2NightSettings(BaseModel):
     # do piso: o conteúdo fica, a emoção esfria ("dormir para esquecer e para lembrar").
     rem_relief: float = Field(default=0.1, ge=0.0, le=0.9)
     rem_floor: float = Field(default=0.15, ge=0.0, le=1.0)
-    # Poda: notas da web vencidas há mais de `prune_after` vezes a validade saem.
-    prune_after: float = Field(default=2.0, ge=1.0, le=20.0)
 
     @field_validator("at")
     @classmethod
@@ -683,27 +670,6 @@ class V2ConcernSettings(BaseModel):
     max_monthly_change: float = Field(default=0.05, ge=0.0, le=0.5)
     # Impacto mínimo (0 a 1) de um evento para a noite mexer num peso.
     min_impact: float = Field(default=0.8, ge=0.0, le=1.0)
-
-
-class V2InterestSettings(BaseModel):
-    """Interesses próprios da Juniper (ADR-017, seção 5.6)."""
-
-    # Temas estudados por noite (sem web: usa o conhecimento do modelo avançado).
-    max_per_night: int = Field(default=10, ge=0, le=50)
-    # Temas novos que a noite pode semear a partir das conversas.
-    max_seeds_per_night: int = Field(default=5, ge=0, le=20)
-    # Sem contato, a intensidade de um interesse cai pela metade nesse tempo.
-    half_life_days: float = Field(default=45.0, ge=1.0, le=3650.0)
-    # Um tema só avança outro passo depois deste intervalo (um passo por tema por noite).
-    study_gap_hours: int = Field(default=18, ge=1, le=8760)
-    # Notas guardadas por tema; passando disso, as mais antigas e incertas saem (consolidação).
-    max_notes_per_topic: int = Field(default=40, ge=5, le=500)
-    # Perguntas em aberto que um passo deixa para o seguinte.
-    max_open_questions: int = Field(default=5, ge=0, le=20)
-    # Termos de temas que não viram tema de estudo noturno. Vazio por padrão (ADR-031): com as
-    # notas vindas de fontes da web, o tema técnico também é estudável; quem quiser a regra antiga
-    # lista os termos (ex.: python, docker).
-    excluded_terms: list[str] = Field(default_factory=list)
 
 
 class V2AffectSettings(BaseModel):
@@ -797,22 +763,6 @@ class V2OpinionSettings(BaseModel):
     always_on: int = Field(default=2, ge=0, le=5)
 
 
-class V2KnowledgeSettings(BaseModel):
-    """Conhecimento fundamentado: a memória fala, a web ensina (ADR-031)."""
-
-    # No longer shapes the chat (ADR-039): the model's own knowledge is free again. Only the dream's
-    # web study still reads it, until that study is removed (T-236).
-    strict: bool = False
-    # Validade de uma nota da web, pela volatilidade do que ela diz. Vencida, deixa de contar
-    # como conhecimento e o próximo uso a reaprende.
-    news_hours: float = Field(default=12.0, ge=1.0, le=720.0)
-    current_days: float = Field(default=7.0, ge=1.0, le=365.0)
-    stable_days: float = Field(default=180.0, ge=1.0, le=3650.0)
-    # Fontes (de domínios diferentes) lidas por aprendizado, e o texto máximo de cada uma.
-    learn_sources: int = Field(default=3, ge=1, le=6)
-    learn_chars: int = Field(default=6000, ge=500, le=20_000)
-
-
 class V2RefineSettings(BaseModel):
     """O refinamento das memórias pelo sonho (ADR-018)."""
 
@@ -836,9 +786,7 @@ class MemoryV2Settings(BaseModel):
     beliefs: V2BeliefSettings = Field(default_factory=V2BeliefSettings)
     opinions: V2OpinionSettings = Field(default_factory=V2OpinionSettings)
     refine: V2RefineSettings = Field(default_factory=V2RefineSettings)
-    knowledge: V2KnowledgeSettings = Field(default_factory=V2KnowledgeSettings)
     concerns: V2ConcernSettings = Field(default_factory=V2ConcernSettings)
-    interests: V2InterestSettings = Field(default_factory=V2InterestSettings)
     affect: V2AffectSettings = Field(default_factory=V2AffectSettings)
     persona: V2PersonaSettings = Field(default_factory=V2PersonaSettings)
 

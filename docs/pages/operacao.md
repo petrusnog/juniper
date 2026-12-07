@@ -51,7 +51,6 @@ curl -s http://<IP-PRIVADO>:8765/health                      # de um dispositivo
 | Refazer os vetores (depois de trocar o modelo de embeddings) | `juniper memory reindex` |
 | Testar o sonho da Memória V2 sem gravar | `juniper memory dream --dry-run` |
 | Rodar o sonho à mão (recuperar uma noite) | `juniper memory dream` |
-| Ensinar um texto à Juniper | `docker compose -f docker-compose.prod.yml exec -T brain python -m brain study add - --topic "Tema" < texto.txt` |
 | Auditar a Memória V2 | `juniper memory beliefs`, `memory affect`, `memory journal`, `persona show` |
 | Ver o que a V2 acrescenta ao prompt | `juniper memory prompt "<mensagem>"` |
 | Investigar vazamentos na fala | `juniper vazamentos`, `--resumo`, `--relatos`, `--ver <id>` ([Auditoria de vazamentos](vazamentos.md)) |
@@ -114,7 +113,7 @@ O servidor é descartável: o que importa (a memória) está no backup fora dele
 ## Para saber mais {#para-saber-mais}
 
 - [Observabilidade](observabilidade.md) (Documentação Técnica): O log técnico (JSONL, um arquivo por dia), `juniper logs`, a captura das requisições HTTP, a rotação diária e a medição de tempo por etapa.
-- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, estudos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
+- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
 - [Visão geral da produção](producao.md) (Produção): Como a Juniper roda em produção num servidor qualquer: topologia, requisitos, modelo de segurança, configuração, dados e o roteiro das páginas seguintes.
 - [Deploy do cérebro numa VPS](deploy-vps.md) (Produção): Tutorial completo para levar o cérebro a uma VPS de qualquer provedor: acesso e SSH, sistema, Docker, rede privada, firewall, segredos, subida, verificação e varredura de portas.
 - [Backup da memória](backup.md) (Produção): Como a memória da Juniper (o banco MongoDB) é copiada, criptografada e versionada num repositório privado do GitHub, e como restaurar.

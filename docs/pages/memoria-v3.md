@@ -27,7 +27,7 @@ tags: memória v3 livre arbítrio humor pad big five personalidade crenças conh
 
 1. **Ligar:** `memory.v2.enabled: true` (a V3 vem com os padrões novos). A busca na web usa `JUNIPER_TAVILY_API_KEY` no `.env`; sem chave, cai para o SearXNG (opcional) e o DuckDuckGo ([Produção](producao.md#searxng)).
 2. **Sentir o humor:** `juniper mood set hostil --grau forte --por 1`, converse e depois `juniper mood clear`. `juniper memory prompt "oi"` mostra o `<estado>` e a `<voz>` que ela leria.
-3. **Ver o que ela estudou na web:** `juniper memory knowledge`, e a página Estudos do dashboard (cada nota diz de onde veio).
+3. **Guardar o estudo antigo:** `juniper memory study-export` grava os temas e as notas de estudo em JSON (o estudo foi removido, ADR-039).
 4. **Ver como ela mudou:** `juniper memory dream --dry-run` (as fases, sem gravar), o diário (`juniper memory journal`, bloco "Como mudei") e a página **Evolução**.
 
 ## O que é verificado e o que não é {#limites}

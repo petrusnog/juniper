@@ -17,7 +17,7 @@ from brain.memory.longterm import LongTermMemory
 from brain.memory.mongo import MongoVectorStore
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.cascade import forget_fact_evidence
-from brain.memory.v2.models import Belief, Evidence, JournalEntry
+from brain.memory.v2.models import Belief, Evidence, Interest, JournalEntry, StudyNote
 from brain.memory.v2.store import InMemoryDocStore, V2Data
 from brain.memory.vector import Memory
 from tests.test_extraction import MODEL, FakeEmbedder
@@ -320,6 +320,56 @@ def test_export_brings_the_facts_the_beliefs_and_the_diary_without_vectors(
     assert v2["beliefs"][0]["evidence_for"][0]["session_id"] == "sessA"
     assert [j["text"] for j in v2["journal"]] == ["observe: 3 fatos"]
     assert set(v2) >= {"beliefs", "interests", "concerns", "affects", "persona", "journal"}
+
+
+def test_study_export_writes_the_topics_and_notes_and_changes_nothing(
+    v2: V2Data, tmp_path: Path
+) -> None:
+    interest = Interest("jazz", stance="like", intensity=0.7)
+    v2.interests.save(interest)
+    v2.notes.save(
+        StudyNote(
+            interest.id,
+            "nasceu em Nova Orleans",
+            "afirmacao",
+            "baixa",
+            "web",
+            url="https://a.org/x",
+        )
+    )
+    v2.notes.save(StudyNote(interest.id, "quem foram os pioneiros?", "pergunta"))
+    before = {name: sorted(map(str, v2.docs.find(name))) for name in ("interests", "study_notes")}
+    out = tmp_path / "study.json"
+
+    result = run("study-export", "-o", str(out))
+
+    assert result.exit_code == 0, result.output
+    dump = json.loads(out.read_text())
+    assert [i["topic"] for i in dump["interests"]] == ["jazz"]
+    assert {n["text"] for n in dump["study_notes"]} == {
+        "nasceu em Nova Orleans",
+        "quem foram os pioneiros?",
+    }
+    assert all("embedding" not in row for rows in dump.values() for row in rows)
+    after = {name: sorted(map(str, v2.docs.find(name))) for name in before}
+    assert after == before  # read only: the database is untouched
+
+
+def test_study_export_prints_json_without_a_file_and_says_when_the_v2_is_off(
+    v2: V2Data, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = run("study-export")
+    assert result.exit_code == 0 and json.loads(result.output) == {
+        "interests": [],
+        "study_notes": [],
+    }
+
+    def off() -> None:
+        raise MemoryUnavailableError("A memória V2 está desligada.")
+
+    monkeypatch.setattr("brain.clients.memory_v2_cli.require_v2", off)
+    refused = run("study-export")
+    assert refused.exit_code == 1 and "desligada" in refused.output
 
 
 def test_export_with_vectors_keeps_them(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

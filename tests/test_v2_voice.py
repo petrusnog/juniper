@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from brain.clients.cli import app
-from brain.config import MemoryV2Settings, V2KnowledgeSettings, V2PersonaSettings
+from brain.config import MemoryV2Settings, V2PersonaSettings
 from brain.eventlog import bind_session
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.context import V2Context
@@ -132,7 +132,6 @@ async def test_the_voice_block_goes_into_the_prompt_after_the_state() -> None:
     config = MemoryV2Settings(
         enabled=True,
         persona=V2PersonaSettings(always_describe=False),
-        knowledge=V2KnowledgeSettings(strict=False),
     )
     ctx = V2Context(data, FakeEmbedder(), config=config, clock=lambda: NOW)
     names = [n for n, _ in await ctx.preview("oi")]

@@ -43,7 +43,7 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [App desktop](pages/desktop.md): O app desktop da Juniper (Electron, Windows): conexão e login, chat de texto e de voz, executor open_url e as tools de arquivo…
 - [Voz por áudio](pages/voz-audio.md): Falar com a Juniper e ouvi-la: Google Chirp 3 HD pelo cérebro, STT da Groq, trava de orçamento e as mensagens de áudio do…
 - [Executor](pages/executor.md): O dispositivo como corpo da Juniper: comandos estruturados, revalidação local e a tool open_url.
-- [Dashboard](pages/dashboard.md): O painel web da Juniper: memórias, afetos, a evolução (humor, personalidade e crenças), estudos, sonhos, conversas, ocorrências…
+- [Dashboard](pages/dashboard.md): O painel web da Juniper: memórias, afetos, a evolução (humor, personalidade e crenças), sonhos, conversas, ocorrências (com…
 - [Avaliar a voz](pages/voz-avaliacao.md): Como medir a escuta da Juniper antes e depois de uma mudança: o conjunto de frases gravadas e seu roteiro, o script que calcula…
 ### Integrações
 
@@ -55,7 +55,7 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [Memória](pages/memoria.md): Visão geral das duas camadas de memória, como elas se encaixam e como validar tudo na sua máquina.
 - [Memória de sessão](pages/memoria-sessao.md): A conversa atual, o orçamento de tokens, retomar com --resume e onde as conversas ficam (arquivos ou MongoDB).
 - [Memória de longo prazo](pages/memoria-longo-prazo.md): Embeddings locais, VectorStore, extração em segundo plano, recuperação (RAG), perfil do usuário e as tools de memória.
-- [Memória V2](pages/memoria-v2.md): A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos, interesses e personalidade viva, em…
+- [Memória V2](pages/memoria-v2.md): A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o…
 - [Memória V3](pages/memoria-v3.md): A Juniper com vontade própria e vida interior: fala livre e ação protegida, humor que se sente na fala, personalidade e crenças…
 ### Núcleo
 
@@ -109,7 +109,7 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-016](decisions/ADR-016.md): Cliente de mensageria: o bot do Telegram (Proposto) · `clientes-producao`, `configuracao`, `produto-canais`, `telegram`
 - [ADR-017](decisions/ADR-017.md): Memória V2: do fato à personalidade viva (Aceito) · `agente`, `configuracao`, `memoria-v2`, `memoria`, `musica`, `produto-personalidade`
 - [ADR-018](decisions/ADR-018.md): Memória refinada: fato e lembrança (Aceito) · `configuracao`, `memoria-longo-prazo`, `memoria-v2`, `memoria`, `produto-memoria`, `produto-personalidade`
-- [ADR-019](decisions/ADR-019.md): Conhecimento próprio: estudo progressivo e notas (Aceito) · `memoria-v2`, `produto-personalidade`
+- [ADR-019](decisions/ADR-019.md): Conhecimento próprio: estudo progressivo e notas (Aceito) · `produto-personalidade`
 - [ADR-020](decisions/ADR-020.md): Dashboard web da Juniper (somente leitura, na tailnet) (Aceito) · `dashboard`, `produto-canais`
 - [ADR-021](decisions/ADR-021.md): Login global com MFA (Proposto) · `architecture`, `login`, `produto-privacidade`, `seguranca`, `usuarios`
 - [ADR-022](decisions/ADR-022.md): App mobile da Juniper (React Native, Android) (Proposto) · `mobile`, `produto-canais`

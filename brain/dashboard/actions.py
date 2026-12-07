@@ -27,8 +27,6 @@ from brain.memory.issues import IssueError, new_issue
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.concerns import ConcernBook, ConcernError
-from brain.memory.v2.interests import InterestBook
-from brain.memory.v2.knowledge import NoteBook
 from brain.memory.v2.persona import PersonaBook, PersonaError
 
 Query = Mapping[str, list[str]]
@@ -204,8 +202,6 @@ class Actions:
             raise ApiError(404, "não existe")
         forgetters: dict[str, Callable[[str], Any]] = {
             "beliefs": BeliefBook(data).forget,
-            "interests": InterestBook(data).forget,
-            "notes": NoteBook(data).forget_one,
         }
         forget = forgetters.get(kind)
         if forget is None:
