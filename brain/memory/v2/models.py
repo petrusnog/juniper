@@ -252,9 +252,9 @@ class Belief:
     superseded_by: str | None = None  # the id of the belief that replaced it
     superseded_at: datetime | None = None  # when it was replaced
     superseded_reason: str = ""  # why, in a line written by the code
-    replaces: str | None = (
-        None  # a new belief that is on trial to replace this one (a pending link)
-    )
+    # a new belief on trial to replace this one: the id of the old one (a pending link)
+    replaces: str | None = None
+    tensions: list[str] = field(default_factory=list)  # ids of beliefs of hers that oppose it
     # The inputs of ``intensity`` (all computed by code, never written by the model) and the
     # snapshot of the last computation. ``activated_at`` is when the conversation last touched it.
     activation: float = 0.0
@@ -324,6 +324,7 @@ class Belief:
             "superseded_at": self.superseded_at,
             "superseded_reason": self.superseded_reason,
             "replaces": self.replaces,
+            "tensions": list(self.tensions),
             "activation": round(self.activation, 6),
             "charge": round(self.charge, 6),
             "centrality": round(self.centrality, 6),
@@ -361,6 +362,7 @@ class Belief:
                 superseded_at=_opt_dt(doc.get("superseded_at")),
                 superseded_reason=str(doc.get("superseded_reason") or ""),
                 replaces=doc.get("replaces"),
+                tensions=[str(x) for x in doc.get("tensions") or []],
                 activation=float(doc.get("activation", 0.0)),
                 charge=float(doc.get("charge", 0.0)),
                 centrality=float(doc.get("centrality", 0.0)),

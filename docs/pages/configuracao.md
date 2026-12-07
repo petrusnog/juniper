@@ -124,6 +124,11 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.beliefs.categories.merge_similarity` | `0.92` | Acima disto, duas categorias são fundidas no sonho. |
 | `memory.v2.beliefs.categories.large` | `25` | Acima disto de crenças vivas, a categoria é sinalizada. |
 | `memory.v2.beliefs.categories.definition_chars` | `120` | Tamanho máximo da definição de uma linha. |
+| `memory.v2.beliefs.ladder.level2_observations` | `3` | Observações (turnos) que um padrão de nível 2 precisa ter ([ADR-039](../decisions/ADR-039.md)). A calibrar. |
+| `memory.v2.beliefs.ladder.level2_days` | `3` | Dias distintos dessas observações. |
+| `memory.v2.beliefs.ladder.level3_min_level2` | `2` | Crenças de nível 2 mantidas que uma identidade (nível 3) cita. |
+| `memory.v2.beliefs.ladder.level3_every_days` | `7` | O nível 3 roda no máximo uma vez neste intervalo. |
+| `memory.v2.beliefs.ladder.max_new_per_night` | `5` | Crenças novas sobre ela por noite. |
 | `memory.v2.opinions.always_on` | `0` | Quantas das crenças mais firmes (faixa "tenho bastante certeza") entram em toda conversa, como visão geral, **de cada camada**, além das que tocam o assunto. Desligado por padrão: o retrato (`memory.v2.portrait.*`) ocupa esse lugar. |
 | `memory.v2.portrait.enabled` | `true` | Liga os retratos do Petrus e dela, versionados e regenerados no sonho ([ADR-039](../decisions/ADR-039.md)). |
 | `memory.v2.portrait.min_changes` | `2` | Crenças que precisam ter entrado, saído ou sido superadas desde o retrato anterior para ele ser reescrito; sem isso não há chamada nem versão nova. |

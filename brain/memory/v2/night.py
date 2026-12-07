@@ -234,15 +234,12 @@ def default_phases() -> list[Phase]:
     """The phases of a real night, in order (each task of the V2 adds its own)."""
     from brain.memory.v2.evolve import PersonaPhase
     from brain.memory.v2.feel import AffectPhase
+    from brain.memory.v2.ladder import SelfLadderPhase
     from brain.memory.v2.observe import ObservationPhase
     from brain.memory.v2.portrait import PortraitPhase
     from brain.memory.v2.refine import RefinePhase
     from brain.memory.v2.reflect import BeliefReflectionPhase
-    from brain.memory.v2.sleep import (
-        EmotionRestPhase,
-        PrunePhase,
-        SelfBeliefPhase,
-    )
+    from brain.memory.v2.sleep import EmotionRestPhase, PrunePhase
 
     # NREM (consolidate): observe, reflect, feel; REM (reprocess the
     # emotion): the states become traits, her history becomes self-knowledge, the charge of the
@@ -253,7 +250,8 @@ def default_phases() -> list[Phase]:
         PortraitPhase("user"),
         AffectPhase(),
         PersonaPhase(),
-        SelfBeliefPhase(),
+        SelfLadderPhase(),
+        PortraitPhase("self"),
         RefinePhase(),
         EmotionRestPhase(),
         PrunePhase(),

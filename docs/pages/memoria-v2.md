@@ -107,6 +107,21 @@ O sonho do Petrus (a reflexão da noite, camada `user`) agora propõe, além de 
 - **Retratos versionados** (`PortraitBook`, coleção `portraits`): um por camada (`user` ~150 palavras, `self` ~100), regenerados na fase `portrait` só quando pelo menos `min_changes` crenças entraram, saíram ou foram superadas desde a versão anterior. Sem mudança relevante não há chamada ao modelo nem versão nova. Cada versão guarda o texto, as crenças em que se apoia e **o que mudou**. O código recusa retrato vazio ou mais de 40% acima do tamanho, e mascara segredos.
 - **No prompt:** o bloco `<retratos>` (o retrato do Petrus e o dela) vem antes das opiniões; as opiniões são **até 3 crenças** próximas da mensagem, ordenadas por relevância × intensidade × certeza (a intensidade tem um piso para as crenças antigas que ainda não a têm). Cada crença mostrada recebe ativação, e por isso intensidade (a prévia `juniper memory prompt` não grava nada). A «visão geral» ficou desligada por padrão (`opinions.always_on: 0`).
 
+### A escada do senso de si {#escada-v4 kind=classe file=brain/memory/v2/ladder.py}
+
+Os gabaritos («Gosto de X», «Tenho andado mais Y») saíram. As crenças `self` nascem de **uma reflexão por noite sobre o comportamento dela**, em lote: as próprias respostas (turnos sem ferramenta), as discordâncias, as emoções e a causa, como a personalidade se mexeu (só corrobora) e a reação do Petrus. Sem turnos novos a fase não chama o modelo. O modelo propõe um nível e o código decide:
+
+| Nível | O que é | Portão em código |
+|---|---|---|
+| 1 | observação do próprio comportamento | ao menos um turno citado |
+| 2 | padrão ou valor | ao menos `level2_observations` (3) observações em `level2_days` (3) dias distintos, somando os turnos de hoje aos das crenças que ele cita em `supports` |
+| 3 | identidade ou tensão | cita ao menos `level3_min_level2` (2) crenças de nível 2 mantidas; roda no máximo uma vez a cada `level3_every_days` (7), registrado no diário |
+
+- **Toda crença `self` exige uma evidência de turno** (`S1:t4`); afeto e traço da personalidade (`affect:<id>`, `persona:<traço>:v<n>`) só corroboram e nunca bastam.
+- **O código confere as citações:** qualquer etiqueta que não exista nos turnos ou na corroboração de hoje recusa a proposta (`citacao_inexistente`). Também recusa enunciado fora de primeira pessoa, pergunta, rótulo clínico, segredo ou ordem (`check_self_belief`).
+- **Tensões** (`tension_with`) são permitidas: as duas crenças ficam ligadas em `tensions`.
+- A crença nasce com a categoria (do livro de categorias da camada `self`), a valência e o `depth` do nível. O retrato dela (~100 palavras) é regenerado na fase `portrait_self`.
+
 ### Metacognição {#metacognicao}
 
 A Juniper acompanha quando as próprias opiniões se mostram certas ou erradas, por tema: confirmar é um acerto; uma crença que ela **mantinha** e foi negada ou refutada é um erro (um mero palpite descartado, e uma crença que só desbotou, não contam). Num tema em que ela erra muito, uma crença nova **começa mais cética** (o a priori pende para o lado "errada"); um bom histórico não faz crença nova começar mais confiante. É humildade na conta, não só no tom.
@@ -149,7 +164,7 @@ coleta  →  NREM (observar, refletir, sentir)
 |---|---|
 | **Coleta** | Sessões com algo novo (`turns_total > turns_read` na marca d'água), **sem espera**: com `memory.v2.night.quiet_minutes` em 0 (o padrão), toda mensagem ainda não lida entra no próximo sonho, mesmo a de um segundo atrás; a marca d'água é por turno, então uma conversa lida pela metade continua de onde parou. Com um valor maior, as sessões mexidas há menos de tantos minutos ficam para depois. Lê a **transcrição** (`transcript_turns`), porque a sessão salva é compactada. Mais antigas primeiro, até uma fração do orçamento; uma sessão enorme pode ser cortada no meio e o resto é lido na noite seguinte. |
 | **Transcrição** | O `Agent` entrega cada turno terminado a um *sink* (`TranscriptWriter`): o texto do usuário, a resposta dela e se **houve tool** no turno. Nunca a saída de tool. Um turno em que vazou maquinaria chega com `leaked: true` e a resposta vazia, e o material do sonho põe uma nota no lugar dela ([Auditoria de vazamentos](vazamentos.md#quarentena)). Se a gravação falhar, a conversa segue (só vai para o log). |
-| **Fases, em ordem** | `observe` (fatos), `reflect` (crenças), `affect` (sentimentos), `persona` (traços), `self` (crenças sobre si), `refine` (memórias brutas viram lembranças), `rem` (a emoção das lembranças esfria) e `prune` (poda). Objetos com `run(ctx)` (`brain/memory/v2/night.py`); cada fase vê o que a anterior deixou, pede ao LLM que **proponha** e o código valida e aplica. As fases que **consomem o material** seguram a marca d'água. |
+| **Fases, em ordem** | `observe` (fatos), `reflect` (crenças), `affect` (sentimentos), `persona` (traços), `self` (a escada: crenças sobre si, com `portrait_self` logo depois), `refine` (memórias brutas viram lembranças), `rem` (a emoção das lembranças esfria) e `prune` (poda). Objetos com `run(ctx)` (`brain/memory/v2/night.py`); cada fase vê o que a anterior deixou, pede ao LLM que **proponha** e o código valida e aplica. As fases que **consomem o material** seguram a marca d'água. |
 | **Idempotente e retomável** | Sem transações no Mongo, uma noite repetida tem de fazer a coisa certa: a evidência é citada por referência (conta uma vez), e a marca d'água de uma sessão só avança depois que as fases que leem o material terminaram. Noite que falhou é simplesmente lida de novo. Uma fase que falha **não** derruba as outras. |
 | **Orçamento** | `memory.v2.night.max_tokens` e `max_minutes`. Estourou, a fase termina com o estado `budget` e o resto fica para a noite seguinte. |
 | **Dois modelos** | O barato (o do chat) para a observação; `llm.reflection` (provider e modelo) para refletir, e sem ele usa o do chat. Um modelo de raciocínio pode devolver o "pensamento" antes da resposta: ele é removido antes de qualquer JSON ser lido. |
@@ -165,7 +180,7 @@ O sonho segue, como organização, as fases do sono humano ([ADR-030](../decisio
 | **REM: reprocessar a emoção** | `persona`, **`self`**, `refine`, **`rem`** | Os estados do dia viram traço ([personalidade](#personalidade)). A fase `self` lê o **próprio histórico** e escreve, na voz dela e por modelos de frase fixos, o que ele diz: um sentimento que voltou em dias diferentes ("tenho andado com irritação nos últimos dias"), um traço que se afastou do seu normal ("tenho andado mais curiosa"; o oposto é **contestado**) e um interesse de que ela gosta ("gosto de synthwave"); cada um com evidência `self_observation` por referência (`affect:<id>`, `persona:<traço>:v<n>`, `interest:<id>:<passo>`). A fase `rem` faz a carga emocional guardada nas lembranças refinadas **esfriar** um pouco a cada noite (`memory.v2.night.rem_relief`, 10%), nunca abaixo de um piso (`rem_floor`, 0,15): o fato nunca muda, a emoção sim ("dormir para esquecer e para lembrar", Walker). |
 | **Poda** | **`prune`** | Saem os sentimentos que se apagaram. |
 
-`world`, `self`, `rem` e `prune` são **código sobre os dados dela**, sem LLM: idempotentes (a evidência tem referência estável), isoladas (uma falha custa a etapa, não a noite) e visíveis no `--dry-run`. O **diário** ganha um bloco **"Como mudei:"** com o que se mexeu em quem ela é naquela noite (traços, crenças sobre si e sobre o mundo).
+`world`, `rem` e `prune` são **código sobre os dados dela**, sem LLM (a fase `self` chama o modelo, ver [a escada](#escada-v4)): idempotentes (a evidência tem referência estável), isoladas (uma falha custa a etapa, não a noite) e visíveis no `--dry-run`. O **diário** ganha um bloco **"Como mudei:"** com o que se mexeu em quem ela é naquela noite (traços, crenças sobre si e sobre o mundo).
 
 ### Dry run {#dry-run}
 

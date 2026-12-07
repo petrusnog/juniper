@@ -672,6 +672,19 @@ class V2PortraitSettings(BaseModel):
         return self.words_self if layer == "self" else self.words_user
 
 
+class V2LadderSettings(BaseModel):
+    """A escada do senso de si: os portões em código (ADR-039, seção 7). A calibrar."""
+
+    # Nível 2 (padrão ou valor): observações em turnos e em dias distintos.
+    level2_observations: int = Field(default=3, ge=1, le=50)
+    level2_days: int = Field(default=3, ge=1, le=60)
+    # Nível 3 (identidade ou tensão): crenças de nível 2 que ele cita e a cadência.
+    level3_min_level2: int = Field(default=2, ge=1, le=20)
+    level3_every_days: int = Field(default=7, ge=1, le=90)
+    # Teto de crenças novas sobre ela por noite (todos os níveis).
+    max_new_per_night: int = Field(default=5, ge=0, le=50)
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -686,6 +699,8 @@ class V2BeliefSettings(BaseModel):
     surprise: float = Field(default=1.0, ge=0.0, le=3.0)
     # A intensidade das crenças (ADR-039).
     intensity: V2IntensitySettings = Field(default_factory=V2IntensitySettings)
+    # A escada do senso de si (ADR-039).
+    ladder: V2LadderSettings = Field(default_factory=V2LadderSettings)
     # As categorias (ADR-039).
     categories: V2CategorySettings = Field(default_factory=V2CategorySettings)
 

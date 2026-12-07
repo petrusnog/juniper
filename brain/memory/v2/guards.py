@@ -148,6 +148,23 @@ def check_belief(
     return _subject(text, user_names)
 
 
+def check_self_belief(statement: object) -> Rejection | None:
+    """Whether ``statement`` may become a belief about herself (ADR-039, section 7): in her own
+    voice, short, not a question, nothing clinical, no secrets or orders."""
+    if not isinstance(statement, str) or not _normalize(statement):
+        return Rejection("vazia", "sem texto")
+    text = _normalize(statement)
+    if len(text) > MAX_BELIEF_CHARS:
+        return Rejection("longa", f"maior que {MAX_BELIEF_CHARS} caracteres")
+    if text.endswith("?"):
+        return Rejection("pergunta", "é uma pergunta")
+    if not _FIRST_PERSON.match(text):
+        return Rejection("primeira_pessoa", "a crença precisa estar em primeira pessoa")
+    if _CLINICAL.search(_plain(text)):
+        return Rejection("clinico", "parece um rótulo clínico; só comportamento observável")
+    return _content(text)
+
+
 def _subject(text: str, user_names: Sequence[str]) -> Rejection | None:
     """The belief must be about the user: a user reference, and no other proper name before it."""
     refs = _user_refs(user_names)

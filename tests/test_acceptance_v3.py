@@ -61,6 +61,12 @@ class Script(LLMProvider):
                 {"traco": "assertividade", "valor": 0.95, "evidencia": [label], "reacao": 0},
                 {"traco": "entusiasmo", "valor": 0.1, "evidencia": [label], "reacao": -1},
             ]}], "marcou": ["Fiquei seca com ele."]}  # fmt: skip
+        elif system.startswith("Você é a Juniper, refletindo à noite sobre o SEU PRÓPRIO"):
+            out = {"proposals": [{
+                "level": 1, "statement": "Percebo que eu respondo curto quando ele pede um assunto.",
+                "category": "jeito de responder", "category_definition": "Como ela responde",
+                "valence": "neutra", "evidence": ["S1:t0"],
+            }]}  # fmt: skip
         else:
             out = {}
         return LLMResponse(Message("assistant", json.dumps(out)), model="m", provider="s")
@@ -135,7 +141,8 @@ async def test_the_night_forms_self_beliefs_and_tells_how_she_changed(
     state = data.persona.current()
     assert state is not None and state.traits["assertividade"].value > 0.7
     assert state.traits["entusiasmo"].value < 0.6 and state.recent == ["Fiquei seca com ele."]
-    assert any("irritação" in b.statement for b in data.beliefs.list({"about": "self"}))
+    (mine,) = data.beliefs.list({"about": "self"})
+    assert mine.depth == 1 and mine.evidence_for[0].turn == 0  # born from a turn, not a template
     # and the diary says it
     assert report.journal is not None and "Como mudei:" in report.journal
     assert report.run is not None and report.run.status == "done"

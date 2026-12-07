@@ -12,7 +12,8 @@ from brain.memory.extraction import MemoryExtractor
 from brain.memory.longterm import LongTermMemory
 from brain.memory.mongo import MongoVectorStore
 from brain.memory.v2.affect import AffectBook
-from brain.memory.v2.models import PersonaState, Trait
+from brain.memory.v2.ladder import SelfLadderPhase
+from brain.memory.v2.models import Trait, TranscriptTurn, Watermark
 from brain.memory.v2.night import (
     CHANGE_PHASES,
     Budget,
@@ -20,15 +21,14 @@ from brain.memory.v2.night import (
     PhaseContext,
     default_phases,
 )
-from brain.memory.v2.persona import PersonaBook
 from brain.memory.v2.sleep import (
     EmotionRestPhase,
     PrunePhase,
-    SelfBeliefPhase,
 )
 from brain.memory.v2.store import InMemoryDocStore, V2Data
 from brain.memory.vector import Memory
 from tests.test_extraction import MODEL, FakeEmbedder
+from tests.test_v2_reflect import Reflector
 from tests.test_vector_store import FakeConnection
 
 NOW = datetime(2026, 11, 2, 3, 0, tzinfo=UTC)
@@ -53,61 +53,10 @@ def ctx_over(data: V2Data, memory: Any = None, **kw: Any) -> PhaseContext:
 def test_the_night_goes_nrem_then_rem_then_prune() -> None:
     names = [p.name for p in default_phases()]
     assert names == [
-        "observe", "reflect", "portrait", "affect", "persona", "self", "refine", "rem", "prune",
+        "observe", "reflect", "portrait", "affect", "persona", "self", "portrait_self",
+        "refine", "rem", "prune",
     ]  # fmt: skip
     assert set(CHANGE_PHASES) <= set(names)
-
-
-# --- herself -------------------------------------------------------------------------------------
-
-
-async def test_a_feeling_that_kept_coming_back_becomes_a_belief_about_herself() -> None:
-    data = V2Data.over(InMemoryDocStore())
-    book = AffectBook(data, clock=lambda: NOW)
-    for hours in (2, 20, 30, 40):
-        book.record("irritação", -0.6, 0.7, ["turn:s:1"], occurred_at=NOW - timedelta(hours=hours))
-    result = await SelfBeliefPhase().run(ctx_over(data))
-    (belief,) = data.beliefs.list()
-    assert (
-        belief.about == "self"
-        and belief.statement == "Tenho andado com irritação nos últimos dias."
-    )
-    assert all(
-        e.kind == "self_observation" and e.ref.startswith("affect:") for e in belief.evidence_for
-    )
-    assert "1 crença(s) nova(s) sobre mim" in result.summary
-    again = await SelfBeliefPhase().run(ctx_over(data))
-    assert len(data.beliefs.list()) == 1 and "0 evidência(s) somada(s)" in again.summary
-
-
-async def test_one_bad_hour_is_not_a_pattern_and_a_manual_mood_is_not_a_feeling() -> None:
-    data = V2Data.over(InMemoryDocStore())
-    book = AffectBook(data, clock=lambda: NOW)
-    book.record("irritação", -0.6, 0.9, ["turn:s:1"], occurred_at=NOW - timedelta(hours=1))
-    book.force("hostil", "forte")
-    await SelfBeliefPhase().run(ctx_over(data))
-    assert data.beliefs.list() == []
-
-
-async def test_a_trait_that_moved_becomes_a_belief_and_the_opposite_one_is_challenged() -> None:
-    data = V2Data.over(InMemoryDocStore())
-    persona = PersonaBook(data, clock=lambda: NOW)
-    state = persona.ensure()
-    state.traits["intelecto"].value = state.traits["intelecto"].baseline + 0.15
-    data.persona.save(PersonaState(traits=state.traits, version=2), 1, "teste")
-    await SelfBeliefPhase().run(ctx_over(data))
-    (more,) = data.beliefs.list()
-    assert more.statement == "Tenho andado mais curiosa." and more.about == "self"
-
-    later = persona.current()
-    assert later is not None
-    later.traits["intelecto"].value = later.traits["intelecto"].baseline - 0.15
-    data.persona.save(PersonaState(traits=later.traits, version=3), 2, "teste")
-    result = await SelfBeliefPhase().run(ctx_over(data))
-    beliefs = {b.statement: b for b in data.beliefs.list()}
-    assert set(beliefs) == {"Tenho andado mais curiosa.", "Tenho andado menos curiosa."}
-    assert beliefs["Tenho andado mais curiosa."].evidence_against  # contested by the new state
-    assert "1 contestada(s)" in result.summary
 
 
 # --- REM and the pruning -------------------------------------------------------------------------
@@ -176,19 +125,35 @@ async def test_the_pruning_takes_faded_feelings() -> None:
 
 async def test_the_diary_tells_how_she_changed() -> None:
     data = V2Data.over(InMemoryDocStore())
-    book = AffectBook(data, clock=lambda: NOW)
-    for hours in (2, 20, 30, 40):
-        book.record("irritação", -0.6, 0.7, ["turn:s:1"], occurred_at=NOW - timedelta(hours=hours))
+    llm = Reflector(
+        {
+            "proposals": [
+                {
+                    "level": 1,
+                    "statement": "Percebo que eu discordo do Petrus com cuidado.",
+                    "category": "discordância",
+                    "category_definition": "Como ela discorda",
+                    "evidence": ["S1:t1"],
+                }
+            ]
+        }
+    )
+    turns = [TranscriptTurn("s", 1, "me culpei", "Discordei com calma.", at=NOW)]
+    data.watermarks.save(Watermark("s", turns_total=2, turns_read=1, last_turn_at=NOW))
+    for t in turns:
+        data.transcripts.save(t)
     runner = NightRunner(
         data,
         config=MemoryV2Settings(enabled=True),
-        phases=[SelfBeliefPhase()],
+        phases=[SelfLadderPhase()],
+        cheap=llm,
+        reflect=llm,
         embedder=FakeEmbedder(),
         clock=lambda: NOW,
     )
     report = await runner.run()
     assert report.journal is not None
-    assert "Como mudei:" in report.journal and "acharia (sobre mim)" in report.journal
+    assert "Como mudei:" in report.journal and "acharia (sobre mim, nível 1)" in report.journal
 
 
 def test_trait_values_exist_for_the_self_phase() -> None:
