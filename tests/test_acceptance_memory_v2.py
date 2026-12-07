@@ -36,7 +36,6 @@ from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.context import (
     HURTING_SIGNAL,
-    INTEREST_OPEN,
     STATE_OPEN,
     V2Context,
 )
@@ -145,19 +144,6 @@ class Night(LLMProvider):
                     }
                 ]
             }
-        if system.startswith("Você é a Juniper, notando"):
-            return {"interests": [{"topic": "Beatles", "evidence": [label_of(user, "Beatles")]}]}
-        if system.startswith("Você é a Juniper, estudando"):
-            return {
-                "appeal": 1.0,
-                "reasons": ["li que a harmonia deles é rica"],
-                "summary": "li bastante sobre a banda e a história me interessa.",
-                "notes": [
-                    {"text": "os Beatles se formaram em Liverpool", "uncertainty": "baixa"},
-                    {"text": "a banda gravou em Abbey Road", "uncertainty": "média"},
-                ],
-                "questions": ["como foi o fim da banda?"],
-            }
         if system.startswith("Você é a Juniper, relendo como você foi"):
             label = label_of(user, "avó faleceu")
             return {
@@ -234,7 +220,7 @@ async def test_a_dry_run_first_shows_everything_and_writes_nothing() -> None:
     report = await world.runner().run(dry_run=True)
 
     assert world.data.beliefs.count() == world.data.affects.count() == 0
-    assert world.data.interests.count() == world.data.journal.count() == 0
+    assert world.data.journal.count() == 0
     assert world.store.count() == 0 and world.data.persona.current() is None
     assert all(w.turns_read == 0 for w in world.data.watermarks.list())
     names = [r.name for r in report.results]
@@ -280,19 +266,6 @@ async def test_the_day_left_a_feeling_that_fades_and_a_mood(morning: World) -> N
     assert book.mood(NIGHT) < 0
 
 
-async def test_she_has_an_interest_of_her_own_and_a_position_that_is_not_his(
-    morning: World,
-) -> None:
-    (beatles,) = morning.data.interests.list()
-    assert beatles.topic == "Beatles" and beatles.stance == "like"  # he hates them; she read
-    assert beatles.experience == "reading" and beatles.reasons == ["li que a harmonia deles é rica"]
-    assert all(
-        "odeio" not in p[1]
-        for p in morning.llm.calls
-        if p[0].startswith("Você é a Juniper, estudando")
-    )
-
-
 async def test_the_personality_moved_a_little_within_the_nightly_step(morning: World) -> None:
     state = morning.data.persona.current()
     assert state is not None and state.version == 2
@@ -304,12 +277,10 @@ async def test_the_personality_moved_a_little_within_the_nightly_step(morning: W
 
 async def test_the_diary_is_filled_and_every_phase_reported(morning: World) -> None:
     kinds = {e.kind for e in morning.data.journal.list()}
-    assert kinds == {"dream", "study"}
+    assert kinds == {"dream"}
     (dream,) = morning.data.journal.list({"kind": "dream"})
-    for phase in ("observe", "reflect", "affect", "interests", "study", "persona"):
+    for phase in ("observe", "reflect", "affect", "persona"):
         assert phase in dream.text
-    (study,) = morning.data.journal.list({"kind": "study"})
-    assert study.text.startswith("Li sobre Beatles") and "gosto" in study.text
 
 
 async def test_the_whole_day_was_read_once_and_a_second_night_does_nothing_new(
@@ -336,12 +307,6 @@ async def test_the_next_conversation_carries_opinions_state_and_personality(
     assert "<opinioes>" in block and "- acho que: Acho que o Petrus se cobra demais" in block
     assert STATE_OPEN in block and "meio pra baixo" in block and "tristeza" in block
     assert PERSONA_OPEN in block and "A perda dele me fez pensar mais devagar" in block
-
-
-async def test_an_interest_slips_out_only_when_the_subject_touches_it(morning: World) -> None:
-    block = (await morning.context().context_for("Beatles de novo")).block or ""
-    assert INTEREST_OPEN in block and "Você gosta de Beatles" in block
-    assert "Foi de ler a respeito" in block
 
 
 async def test_a_turn_of_suffering_carries_a_sign_and_hides_nothing_of_hers(
@@ -414,7 +379,6 @@ def test_with_the_v2_off_the_commands_say_so_instead_of_failing(
         ["memory", "journal"],
         ["memory", "concerns"],
         ["memory", "affect"],
-        ["memory", "interests"],
         ["persona", "show"],
     ):
         result = runner.invoke(app, args)

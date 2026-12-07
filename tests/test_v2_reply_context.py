@@ -13,9 +13,6 @@ from brain.memory.v2.models import TranscriptTurn
 from brain.memory.v2.night import SessionMaterial
 from brain.memory.v2.reflect import REFLECT_SYSTEM
 from brain.memory.v2.store import InMemoryDocStore, V2Data
-from brain.memory.v2.study import InterestSeedPhase
-from tests.test_v2_interests import Scholar
-from tests.test_v2_interests import ctx_for as interests_ctx
 from tests.test_v2_persona import Proposer, phase_ctx
 from tests.test_v2_reflect import (
     NOW,
@@ -155,16 +152,6 @@ async def test_the_critic_is_told_never_to_cite_her_context() -> None:
 
 
 # --- who sees her reply ---------------------------------------------------------------------------
-
-
-async def test_the_interest_seeds_still_come_from_his_words_only() -> None:
-    llm = Scholar(["Beatles"])
-    ctx = interests_ctx(llm, "oi")
-    ctx.material = psychedelia()
-    await InterestSeedPhase().run(ctx)
-    prompt = llm.prompts[0][1]
-    assert "Porque você acha" in prompt and "Abbey Road" not in prompt
-    assert "contexto da Juniper" not in prompt
 
 
 async def test_the_personality_phase_reads_her_reply_as_context() -> None:

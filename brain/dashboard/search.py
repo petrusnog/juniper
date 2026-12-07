@@ -20,8 +20,6 @@ SEARCH_TURNS = 3000  # how far back the search reads the conversations
 SEARCH_TYPES = {
     "memorias": "Memórias",
     "crencas": "Crenças",
-    "temas": "Temas de estudo",
-    "notas": "Notas de estudo",
     "afetos": "Sentimentos",
     "conversas": "Conversas",
 }
@@ -67,8 +65,6 @@ def run_search(sources: Sources, text: str, limit: int, wanted: set[str]) -> dic
         model = getattr(sources.embedder, "model_id", "")
         studied = [
             ("crencas", data.beliefs.list(), lambda b: b.statement, _belief_hit),
-            ("temas", data.interests.list(), lambda i: i.topic, _interest_hit),
-            ("notas", data.notes.list(), lambda n: n.text, _note_hit),
         ]
         for kind, items, text_of, make in studied:
             add(kind, _embedded(items, text_of, make, vector, model, limit, by_words))
@@ -134,15 +130,6 @@ def _embedded(
 
 def _belief_hit(b: Any) -> dict[str, Any]:
     return hit(b.id, b.statement, f"crença ({b.status})", "/central", b.updated_at)
-
-
-def _interest_hit(i: Any) -> dict[str, Any]:
-    return hit(i.id, i.topic, f"tema, passo {i.level}", f"/estudos/{i.id}", i.updated_at)
-
-
-def _note_hit(n: Any) -> dict[str, Any]:
-    kind = f"nota ({n.uncertainty}, {n.source})"
-    return hit(n.id, n.text, kind, f"/estudos/{n.interest_id}", n.created_at)
 
 
 def _affects(data: Any, by_words: Callable[..., bool]) -> Found:

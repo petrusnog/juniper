@@ -13,7 +13,6 @@ from brain.config import (
     DEFAULT_TRAITS,
     MemoryV2Settings,
     TraitDefault,
-    V2KnowledgeSettings,
     V2PersonaSettings,
 )
 from brain.llm.base import LLMProvider
@@ -456,7 +455,6 @@ async def test_with_always_describe_off_a_default_personality_adds_no_block() ->
     off = MemoryV2Settings(
         enabled=True,
         persona=V2PersonaSettings(always_describe=False),
-        knowledge=V2KnowledgeSettings(strict=False),
     )
     v2 = V2Context(data, FakeEmbedder(), config=off, clock=clock)
     assert (await v2.context_for("bom dia")).block is None

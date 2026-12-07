@@ -14,7 +14,7 @@ Todos os canais conversam com **o mesmo cérebro** e a **mesma memória**. Uma c
 | [Terminal](#terminal) | Quem trabalha no computador: conversa, comandos de memória, git. | Exige o programa instalado. |
 | [Telegram](#telegram) | Falar de qualquer lugar, sem instalar nada além do Telegram. | Só texto e só conversa. |
 | [App Android](#app) | Texto e voz no celular; tocar música no aparelho. | Só Android. |
-| [Painel web](#painel) | Ver a memória, os sentimentos e os estudos dela em gráficos. | Só leitura. |
+| [Painel web](#painel) | Ver a memória e os sentimentos dela em gráficos. | Só leitura. |
 
 ## Terminal {#terminal}
 

@@ -69,8 +69,6 @@ export async function render() {
       h("div", { class: "stats" },
         counter("memórias ativas", o.v1.enabled ? o.v1.active : null, o.v1.enabled ? `${o.v1.refinada} refinadas · ${o.v1.bruta} brutas` : "desligada"),
         counter("crenças", o.v2.beliefs),
-        counter("temas de estudo", o.v2.interests),
-        counter("notas de estudo", o.v2.notes, o.v2.questions != null ? `${o.v2.questions} perguntas em aberto` : ""),
         counter("sentimentos", o.v2.affects),
         counter("sonhos", o.v2.dreams),
       ),

@@ -1,13 +1,10 @@
-"""Aceite do sonho evoluído (ADR-018 e ADR-019): refinamento, estudo progressivo, conhecimento na
-conversa e sentimentos em tempo real, de ponta a ponta sobre o mesmo cenário do marco."""
+"""Aceite do sonho evoluído (ADR-018): refinamento e sentimentos em tempo real, de ponta a ponta
+sobre o mesmo cenário do marco."""
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 import pytest
 
-from brain.memory.v2.knowledge import NoteBook
 from brain.memory.v2.live import LiveReactor
 from tests.test_acceptance_memory_v2 import FACT, NIGHT, RECENT, World, morning  # noqa: F401
 from tests.test_v2_live_affect import PROVOKE, Judge, config
@@ -24,32 +21,6 @@ async def test_the_dream_refined_the_raw_fact_into_a_remembered_one(morning: Wor
     assert refined.contexto and refined.relevancia == 0.6
     assert refined.como_eu_era["versao"] == 2  # the personality the dream had just moved
     assert refined.session_id == RECENT and refined.turn == 0  # provenance survives
-
-
-async def test_the_study_is_progressive_with_notes_that_carry_from_night_to_night(
-    morning: World,  # noqa: F811
-) -> None:
-    (beatles,) = morning.data.interests.list()
-    assert beatles.level == 1
-    notes = NoteBook(morning.data)
-    assert {n.text for n in notes.claims(beatles.id)} == {
-        "os Beatles se formaram em Liverpool",
-        "a banda gravou em Abbey Road",
-    }
-    assert [n.text for n in notes.questions(beatles.id)] == ["como foi o fim da banda?"]
-
-    morning.llm.calls.clear()
-    second = await morning.runner(NIGHT + timedelta(days=1)).run()
-
-    assert second.run is not None and second.run.status == "done", second.text()
-    assert morning.data.interests.get(beatles.id).level == 2  # type: ignore[union-attr]
-    (system, _) = next(
-        c for c in morning.llm.calls if c[0].startswith("Você é a Juniper, estudando")
-    )
-    assert "passo 2 do seu estudo" in system
-    assert "os Beatles se formaram em Liverpool" in system  # the earlier notes came back
-    assert "(não tenho certeza total)" in system  # with their uncertainty
-    assert "como foi o fim da banda?" in system  # and the open question
 
 
 async def test_a_provocation_in_the_conversation_is_subtle_and_chains(morning: World) -> None:  # noqa: F811

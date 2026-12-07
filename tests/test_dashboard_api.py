@@ -17,12 +17,12 @@ from brain.memory.longterm import LongTermMemory
 from brain.memory.mongo import MongoVectorStore
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
-from brain.memory.v2.knowledge import NoteBook
 from brain.memory.v2.models import (
     DreamRun,
     Evidence,
     Interest,
     JournalEntry,
+    StudyNote,
     TranscriptTurn,
     Watermark,
 )
@@ -77,13 +77,13 @@ async def test_everything_is_off_gracefully_when_the_layers_are_off() -> None:
     api = build_api(Sources())
     status, body = await api.handle("/overview", {})
     assert status == 200 and body["v1"] == {"enabled": False} and body["v2"] == {"enabled": False}
-    for path in ("/memories", "/beliefs", "/affects", "/persona", "/interests", "/notes"):
+    for path in ("/memories", "/beliefs", "/affects", "/persona"):
         status, body = await api.handle(path, {})
         assert status == 503 and "desligada" in body["error"]
 
 
 async def test_an_empty_database_gives_empty_pages(world: World) -> None:
-    for path in ("/memories", "/beliefs", "/affects", "/interests", "/notes", "/dreams"):
+    for path in ("/memories", "/beliefs", "/affects", "/dreams"):
         status, body = await world.get(path)
         assert status == 200 and body["total"] == 0 and body["items"] == []
     status, body = await world.get("/overview")
@@ -92,7 +92,7 @@ async def test_an_empty_database_gives_empty_pages(world: World) -> None:
 
 async def test_unknown_routes_and_ids_are_404(world: World) -> None:
     assert (await world.get("/nada"))[0] == 404
-    for path in ("/memories/x", "/beliefs/x", "/affects/x", "/interests/x", "/sessions/x"):
+    for path in ("/memories/x", "/beliefs/x", "/affects/x", "/sessions/x"):
         assert (await world.get(path))[0] == 404
 
 
@@ -246,7 +246,9 @@ async def test_persona_core_and_concerns(world: World) -> None:
     assert {"id", "name", "weight", "baseline"} <= set(concerns["items"][0])
 
 
-# --- interests and notes -------------------------------------------------------------------------
+# --- the legacy study data -----------------------------------------------------------------------
+# The study is gone (ADR-039, T-236) but its collections stay until the migration: no route may
+# write to them, and no route lists them any more.
 
 
 def add_study(world: World) -> Interest:
@@ -254,60 +256,15 @@ def add_study(world: World) -> Interest:
         "psicodelia", level=2, stance="like", intensity=0.5, origin=Evidence("observation", "s", 1)
     )
     world.data.interests.save(interest)
-    notes = NoteBook(world.data, FakeEmbedder(), clock=lambda: NOW)
-    notes.add_claim(interest, "nasceu nos anos 60", "baixa", 1)
-    notes.add_claim(interest, "teve festivais enormes", "alta", 2, "documento")
-    notes.set_questions(interest, ["como terminou a era?"], 2)
+    world.data.notes.save(StudyNote(interest.id, "nasceu nos anos 60", "afirmacao", "baixa"))
     return interest
 
 
-async def test_the_interests_are_paged_nine_at_a_time(world: World) -> None:
-    for n in range(12):
-        world.data.interests.save(Interest(f"tema-{n:02d}", origin=Evidence("observation", "s", 1)))
-    _, first = await world.get("/interests", limit=9, offset=0)
-    _, second = await world.get("/interests", limit=9, offset=9)
-    assert first["total"] == 12 and len(first["items"]) == 9 and len(second["items"]) == 3
-    assert not {i["id"] for i in first["items"]} & {i["id"] for i in second["items"]}
-
-
-async def test_interests_and_every_note_with_its_uncertainty_and_source(world: World) -> None:
-    interest = add_study(world)
-
-    _, listing = await world.get("/interests")
-    (row,) = listing["items"]
-    assert row["level"] == 2 and row["notes"] == 2 and row["questions"] == 1
-    assert row["stance_words"] == "gosto"
-
-    _, detail = await world.get(f"/interests/{interest.id}")
-    texts = {n["text"]: n for n in detail["notes_list"]}
-    assert texts["teve festivais enormes"]["uncertainty"] == "alta"
-    assert texts["teve festivais enormes"]["source"] == "documento"
-    assert texts["como terminou a era?"]["kind"] == "pergunta"
-    assert detail["steps"] == [{"level": 1, "notes": 1}, {"level": 2, "notes": 1}]
-
-    _, everything = await world.get("/notes")
-    assert everything["total"] == 3 and everything["items"][0]["topic"] == "psicodelia"
-    assert (await world.get("/notes", uncertainty="alta", kind="afirmacao"))[1]["total"] == 1
-    assert (await world.get("/notes", source="documento"))[1]["total"] == 1
-    assert (await world.get("/notes", kind="pergunta"))[1]["total"] == 1
-    assert (await world.get("/notes", interest=interest.id, q="festivais"))[1]["total"] == 1
-
-
-async def test_all_notes_of_a_big_topic_are_reachable_by_paging(world: World) -> None:
-    interest = Interest("jazz", origin=Evidence("observation", "s", 1))
-    world.data.interests.save(interest)
-    words = [f"{a}{b}" for a in "bcdfglmnprstv" for b in ("ao", "eu", "ia", "oi", "ua")]
-    notes = NoteBook(world.data, FakeEmbedder(), MemoryV2Settings().interests)
-    for i in range(30):
-        notes.add_claim(interest, f"{words[i]} {words[i + 30]} {words[i + 60 - 30]}", "baixa", 1)
-    seen: list[str] = []
-    for offset in (0, 10, 20):
-        _, page = await world.get("/notes", limit=10, offset=offset)
-        seen += [n["id"] for n in page["items"]]
-    assert len(set(seen)) == world.data.notes.count() == 30
-
-
-# --- dreams, journal, conversations --------------------------------------------------------------
+async def test_the_study_pages_are_gone_but_the_data_is_left_alone(world: World) -> None:
+    add_study(world)
+    for path in ("/interests", "/notes"):
+        assert (await world.get(path))[0] == 404
+    assert world.data.interests.count() == 1 and world.data.notes.count() == 1
 
 
 async def test_dreams_journal_and_overview(world: World) -> None:
@@ -443,9 +400,7 @@ async def test_the_api_works_through_the_real_server_with_login(world: World) ->
         assert (await get(dash, "/api/overview"))[0] == 401
         status, headers, body = await get(dash, "/api/overview", headers=BEARER)
         assert status == 200 and headers["content-type"].startswith("application/json")
-        assert json.loads(body)["v2"]["interests"] == 1
-        status, _, body = await get(dash, "/api/notes?kind=pergunta&limit=5", headers=BEARER)
-        assert json.loads(body)["total"] == 1
+        assert "interests" not in json.loads(body)["v2"]
         status, _, body = await get(dash, "/api/memories/inexistente", headers=BEARER)
         assert status == 404
         assert asyncio.iscoroutinefunction(world.api.handle)
@@ -514,10 +469,9 @@ async def test_search_finds_by_words_in_every_kind_of_thing(world: World) -> Non
     assert group(body, "crencas")[0]["link"] == "#/central"
 
     _, body = await world.get("/search", q="psicodelia")
-    assert group(body, "temas")[0]["link"].startswith("#/estudos/")
+    assert not {"temas", "notas"} & {g["type"] for g in body["groups"]}
     assert group(body, "afetos")[0]["link"].startswith("#/afetos/")
     assert group(body, "conversas")[0]["link"] == "#/conversas/sessA"
-    assert all(i["match"] == "texto" for i in group(body, "temas"))
 
 
 async def test_search_needs_every_word_and_ranks_words_above_meaning(world: World) -> None:
@@ -534,8 +488,8 @@ async def test_search_can_be_narrowed_and_limited(world: World) -> None:
         world.memory_item(f"Petrus gosta de jazz número{n}.")
     _, body = await world.get("/search", q="jazz", type="memorias", limit=3)
     assert [g["type"] for g in body["groups"]] == ["memorias"] and len(group(body, "memorias")) == 3
-    _, body = await world.get("/search", q="jazz", type="notas")
-    assert [g["type"] for g in body["groups"]] == ["notas"] and body["total"] == 0
+    _, body = await world.get("/search", q="jazz", type="crencas")
+    assert [g["type"] for g in body["groups"]] == ["crencas"] and body["total"] == 0
 
 
 async def test_search_falls_back_to_words_when_the_embedding_model_fails(world: World) -> None:

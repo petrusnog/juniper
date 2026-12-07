@@ -23,6 +23,17 @@ def _plain(doc: dict[str, Any], vectors: bool) -> dict[str, Any]:
     return row
 
 
+def export_study(data: V2Data, include_vectors: bool = False) -> dict[str, Any]:
+    """The study layer (interests and notes) as JSON-safe data, read only: the input of the V4
+    migration (ADR-039), which needs it after the study itself is gone."""
+    return {
+        "interests": [_plain(i.to_doc(), include_vectors) for i in data.interests.list()],
+        "study_notes": [
+            _plain(n.to_doc(), include_vectors) for n in data.notes.list(sort=[("created_at", 1)])
+        ],
+    }
+
+
 def export_v2(data: V2Data, include_vectors: bool = False) -> dict[str, Any]:
     """Every V2 layer as JSON-safe data."""
     persona = data.persona.current()

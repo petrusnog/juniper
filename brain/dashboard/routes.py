@@ -28,8 +28,6 @@ from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.confidence import distinct_sources
 from brain.memory.v2.context import V2Context, state_lines
-from brain.memory.v2.interests import STANCE_WORDS
-from brain.memory.v2.knowledge import NoteBook
 from brain.memory.v2.models import utcnow
 from brain.memory.v2.pad import octant_words
 from brain.memory.v2.persona import PersonaBook, drift, persona_lines
@@ -98,9 +96,6 @@ def build_api(sources: Sources) -> Api:
         if data is not None:
             out["v2"].update(
                 beliefs=data.beliefs.count(),
-                interests=data.interests.count(),
-                notes=data.notes.count({"kind": "afirmacao"}),
-                questions=data.notes.count({"kind": "pergunta"}),
                 affects=data.affects.count(),
                 journal=data.journal.count(),
                 dreams=data.runs.count(),
@@ -526,93 +521,6 @@ def build_api(sources: Sources) -> Api:
                 }
         return {"core": await _blocking(load_core), "profile": profile}
 
-    # --- interests and notes ------------------------------------------------------------------
-
-    def _interest_row(book: NoteBook, i: Any) -> dict[str, Any]:
-        return {
-            "id": i.id,
-            "topic": i.topic,
-            "level": i.level,
-            "stance": i.stance,
-            "stance_words": STANCE_WORDS.get(i.stance, i.stance),
-            "intensity": i.intensity,
-            "reasons": i.reasons,
-            "exposures": i.exposures,
-            "last_studied_at": i.last_studied_at,
-            "created_at": i.created_at,
-            "notes": len(book.claims(i.id)),
-            "questions": len(book.questions(i.id)),
-        }
-
-    def _note_row(n: Any, topic: str | None = None) -> dict[str, Any]:
-        return {
-            "id": n.id,
-            "interest_id": n.interest_id,
-            "topic": topic,
-            "text": n.text,
-            "kind": n.kind,
-            "uncertainty": n.uncertainty,
-            "source": n.source,
-            "level": n.level,
-            "created_at": n.created_at,
-            "url": n.url,
-            "domains": list(n.domains),
-            "fetched_at": n.fetched_at,
-            "volatility": n.volatility,
-        }
-
-    async def interests(query: Query) -> Any:
-        store = need_v2()
-
-        def read() -> dict[str, Any]:
-            book = NoteBook(store, sources.embedder)
-            items = sorted(store.interests.list(), key=lambda i: (-i.level, -i.intensity, i.topic))
-            return paged([_interest_row(book, i) for i in items], query)
-
-        return await _blocking(read)
-
-    async def interest_detail(query: Query) -> Any:
-        store = need_v2()
-
-        def read() -> dict[str, Any]:
-            found = store.interests.get(query["_id"][0])
-            if found is None:
-                raise ApiError(404, "tema não encontrado")
-            book = NoteBook(store, sources.embedder)
-            notes = book.of(found.id)
-            steps: dict[int, int] = {}
-            for n in notes:
-                if n.kind == "afirmacao":
-                    steps[n.level] = steps.get(n.level, 0) + 1
-            return {
-                **_interest_row(book, found),
-                "notes_list": [_note_row(n, found.topic) for n in notes],
-                "steps": [{"level": lv, "notes": c} for lv, c in sorted(steps.items())],
-            }
-
-        return await _blocking(read)
-
-    async def notes(query: Query) -> Any:
-        store = need_v2()
-        interest, uncertainty = first(query, "interest"), first(query, "uncertainty")
-        source, kind, text = first(query, "source"), first(query, "kind"), first(query, "q")
-
-        def read() -> dict[str, Any]:
-            topics = {i.id: i.topic for i in store.interests.list()}
-            items = sorted(store.notes.list(), key=lambda n: n.created_at, reverse=True)
-            rows = [
-                _note_row(n, topics.get(n.interest_id))
-                for n in items
-                if (not interest or n.interest_id == interest)
-                and (not uncertainty or n.uncertainty == uncertainty)
-                and (not source or n.source == source)
-                and (not kind or n.kind == kind)
-                and contains(n.text, text)
-            ]
-            return paged(rows, query)
-
-        return await _blocking(read)
-
     # --- dreams and journal -------------------------------------------------------------------
 
     def _run(r: Any) -> dict[str, Any]:
@@ -933,9 +841,6 @@ def build_api(sources: Sources) -> Api:
         "/evolution/why": why,
         "/concerns": concerns,
         "/core": core,
-        "/interests": interests,
-        "/interests/": interest_detail,
-        "/notes": notes,
         "/dreams": dreams,
         "/journal": journal,
         "/sessions": sessions,

@@ -13,7 +13,7 @@ from brain.eventlog import event_log
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.concerns import ConcernBook
-from brain.memory.v2.models import Evidence, Interest
+from brain.memory.v2.models import Evidence
 from brain.memory.v2.persona import PersonaBook
 from tests.test_dashboard_api import NOW, World, add_study
 from tests.test_extraction import FakeEmbedder
@@ -56,16 +56,14 @@ async def test_forgetting_a_fact_needs_its_id_and_takes_the_old_versions_too(env
     assert (await env.post("/api/memory/facts/mem_nada/forget?confirm=x", cookie, csrf))[0] == 404
 
 
-async def test_beliefs_interests_and_notes_are_forgotten_with_confirmation(env: MemEnv) -> None:
+async def test_beliefs_are_forgotten_with_confirmation(env: MemEnv) -> None:
     data = env.world.data
     belief, _ = BeliefBook(data, FakeEmbedder(), MemoryV2Settings().beliefs, lambda: NOW).create(
         "Petrus gosta de jazz", "gostos", Evidence("observation", "s", 1)
     )
-    interest = Interest("jazz", origin=Evidence("observation", "s", 1))
-    data.interests.save(interest)
     cookie, csrf = await login(env)
 
-    for kind, item_id in (("beliefs", belief.id), ("interests", interest.id)):
+    for kind, item_id in (("beliefs", belief.id),):
         assert (
             await env.post(f"/api/memory/{kind}/{item_id}/forget?confirm=errado", cookie, csrf)
         )[0] == 400
@@ -73,22 +71,20 @@ async def test_beliefs_interests_and_notes_are_forgotten_with_confirmation(env: 
             f"/api/memory/{kind}/{item_id}/forget?confirm={item_id}", cookie, csrf
         )
         assert status == 200
-    assert data.beliefs.get(belief.id) is None and data.interests.get(interest.id) is None
+    assert data.beliefs.get(belief.id) is None
     assert (
         await env.post(f"/api/memory/beliefs/{belief.id}/forget?confirm={belief.id}", cookie, csrf)
     )[0] == 404
 
 
-async def test_a_single_study_note_is_forgotten(env: MemEnv) -> None:
+async def test_the_study_data_can_no_longer_be_forgotten_from_the_dashboard(env: MemEnv) -> None:
     interest = add_study(env.world)
-    notes = env.world.data.notes.list({"interest_id": interest.id})
-    target = notes[0]
+    note = env.world.data.notes.list({"interest_id": interest.id})[0]
     cookie, csrf = await login(env)
-    path = f"/api/memory/notes/{target.id}/forget"
-    assert (await env.post(path, cookie, csrf))[0] == 400
-    assert (await env.post(f"{path}?confirm={target.id}", cookie, csrf))[0] == 200
-    remaining = env.world.data.notes.list({"interest_id": interest.id})
-    assert target.id not in {n.id for n in remaining} and len(remaining) == len(notes) - 1
+    for kind, item_id in (("notes", note.id), ("interests", interest.id)):
+        path = f"/api/memory/{kind}/{item_id}/forget?confirm={item_id}"
+        assert (await env.post(path, cookie, csrf))[0] == 404
+    assert env.world.data.notes.get(note.id) is not None
 
 
 async def test_a_concern_weight_is_set_validated_and_recorded(env: MemEnv) -> None:

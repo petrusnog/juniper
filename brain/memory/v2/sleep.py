@@ -1,15 +1,12 @@
-"""The stages of the V3 dream that need no model: what the web taught becomes belief, her own
-history becomes self-knowledge, the emotional charge of memories cools and what is weak goes
-(ADR-030, section 9).
+"""The stages of the dream that need no model: her own history becomes self-knowledge, the
+emotional charge of memories cools and what is weak goes (ADR-030, section 9).
 
-- ``world`` (NREM): a study note that two or more different domains agree on becomes a belief about
-  the world, with one ``source`` evidence per domain. A note with one source stays a note.
 - ``self`` (REM): from her own history, in her own voice, by fixed templates: a feeling that kept
-  coming back, a trait that moved away from her usual, an interest she likes. Each is a belief
-  about herself backed by ``self_observation`` evidence (one per piece of history).
+  coming back, a trait that moved away from her usual. Each is a belief about herself backed by
+  ``self_observation`` evidence (one per piece of history).
 - ``rem`` (REM): "sleep to forget, sleep to remember" (Walker): the charge of the feelings kept in
   refined memories falls a little every night, never below a floor; the fact never changes.
-- ``prune``: feelings that faded to nothing and web notes long past their validity go.
+- ``prune``: feelings that faded to nothing go.
 
 All of it is code over her own data: idempotent (the evidence has stable references), isolated
 (a failure costs the stage, not the night) and visible in ``--dry-run`` (the data is an overlay).
@@ -23,7 +20,6 @@ from typing import Any
 from brain.eventlog import event_log
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import LIVE, BeliefBook
-from brain.memory.v2.knowledge import expired, validity
 from brain.memory.v2.models import Belief, Evidence
 from brain.memory.v2.night import PhaseContext, PhaseResult
 from brain.memory.v2.persona import WORDS, PersonaBook
@@ -35,61 +31,6 @@ RECURRENT_DAYS = 3
 MIN_FEELING = 0.4
 # A trait is worth a belief when it moved this far from her usual self.
 TRAIT_SHIFT = 0.08
-LIKED_INTENSITY = 0.6
-
-
-class WorldBeliefPhase:
-    """Notes that different sites agree on become beliefs about the world."""
-
-    name = "world"
-    consumes_material = False
-
-    async def run(self, ctx: PhaseContext) -> PhaseResult:
-        now = ctx.clock()
-        book = BeliefBook(ctx.data, ctx.embedder, ctx.config.beliefs, ctx.clock)
-        interests = {i.id: i for i in ctx.data.interests.list()}
-        firm = [
-            n
-            for n in ctx.data.notes.list({"kind": "afirmacao", "source": "web"})
-            if n.uncertainty == "baixa"
-            and len(n.domains) >= 2
-            and not expired(n, now, ctx.config.knowledge)
-        ]
-        created = reinforced = 0
-        notes: list[str] = []
-        for note in firm:
-            if created >= ctx.config.beliefs.max_new_per_night:
-                break
-            topic = interests[note.interest_id].topic if note.interest_id in interests else "geral"
-            before = _evidence_count(book, note.text)
-            belief, made = book.create(
-                note.text,
-                topic,
-                Evidence("source", domain=note.domains[0], at=now),
-                about="world",
-            )
-            for domain in note.domains[1:]:
-                book.add_source(belief.id, domain)
-            if made:
-                created += 1
-                notes.append(f"acharia (sobre o mundo): {note.text}")
-            elif _evidence_count(book, note.text) > before:
-                reinforced += 1
-        summary = (
-            f"{len(firm)} nota(s) firme(s) da web: {created} crença(s) nova(s) sobre o mundo, "
-            f"{reinforced} reforçada(s)"
-        )
-        return PhaseResult(
-            self.name, "done", summary, created + reinforced, notes=notes[:MAX_NOTES]
-        )
-
-
-def _evidence_count(book: BeliefBook, statement: str) -> int:
-    live = [
-        b for b in book.data.beliefs.list({"status": {"$in": list(LIVE)}}) if b.about == "world"
-    ]
-    match = next((b for b in live if b.statement == statement), None)
-    return len(match.evidence_for) if match else 0
 
 
 class SelfBeliefPhase:
@@ -101,7 +42,7 @@ class SelfBeliefPhase:
     async def run(self, ctx: PhaseContext) -> PhaseResult:
         now = ctx.clock()
         book = BeliefBook(ctx.data, ctx.embedder, ctx.config.beliefs, ctx.clock)
-        claims = [*self._feelings(ctx, now), *self._traits(ctx), *self._interests(ctx)]
+        claims = [*self._feelings(ctx, now), *self._traits(ctx)]
         created = reinforced = challenged = 0
         notes: list[str] = []
         for statement, opposite, refs in claims:
@@ -177,15 +118,6 @@ class SelfBeliefPhase:
             )
         return claims
 
-    @staticmethod
-    def _interests(ctx: PhaseContext) -> list[tuple[str, str | None, list[str]]]:
-        """An interest she likes and keeps studying: "gosto de música psicodélica"."""
-        claims = []
-        for i in ctx.data.interests.list():
-            if i.stance == "like" and i.intensity >= LIKED_INTENSITY:
-                claims.append((f"Gosto de {i.topic}.", None, [f"interest:{i.id}:{i.level}"]))
-        return claims
-
 
 def _live_self(book: BeliefBook) -> dict[str, Belief]:
     return {
@@ -231,7 +163,7 @@ class EmotionRestPhase:
 
 
 class PrunePhase:
-    """What is weak goes: faded feelings and web notes long past their validity."""
+    """What is weak goes: feelings that faded to nothing."""
 
     name = "prune"
     consumes_material = False
@@ -239,17 +171,10 @@ class PrunePhase:
     async def run(self, ctx: PhaseContext) -> PhaseResult:
         now = ctx.clock()
         feelings = AffectBook(ctx.data, ctx.config.affect, ctx.clock).prune(now)
-        notes = 0
-        for note in ctx.data.notes.list({"kind": "afirmacao", "source": "web"}):
-            span = validity(note, ctx.config.knowledge)
-            late = span is not None and note.fetched_at is not None
-            if late and now - note.fetched_at > span * ctx.config.night.prune_after:  # type: ignore[operator]
-                ctx.data.notes.delete(note.id)
-                notes += 1
-        event_log.log("dream_prune", feelings=feelings, notes=notes)
+        event_log.log("dream_prune", feelings=feelings)
         return PhaseResult(
             self.name,
             "done",
-            f"{feelings} sentimento(s) esgotado(s) e {notes} nota(s) da web vencida(s) saíram",
-            changed=feelings + notes,
+            f"{feelings} sentimento(s) esgotado(s) saíram",
+            changed=feelings,
         )

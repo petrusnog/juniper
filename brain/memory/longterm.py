@@ -214,13 +214,6 @@ def _with_v2_cascade(memory: LongTermMemory) -> LongTermMemory:
 
     if v2_enabled():
         memory.after_forget = _cascade_to_beliefs
-        extractor = memory.extractor
-        if extractor is not None:  # the Umwelt sharpens what the extraction notices
-            from brain.memory.v2.attention import AttentionSource
-
-            source = AttentionSource()
-            extractor.attention = source
-            memory.closers.append(source.close)
     return memory
 
 

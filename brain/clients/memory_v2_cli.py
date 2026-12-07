@@ -9,7 +9,9 @@ visible, reversible and deletable).
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Optional
 from zoneinfo import ZoneInfo
 
@@ -25,9 +27,8 @@ from brain.memory.v2.affect import FORCE_DEGREES, AffectBook
 from brain.memory.v2.beliefs import HELD, BeliefBook
 from brain.memory.v2.concerns import ConcernBook, ConcernError
 from brain.memory.v2.context import state_lines
-from brain.memory.v2.interests import STANCE_WORDS, InterestBook
-from brain.memory.v2.knowledge import NoteBook
-from brain.memory.v2.models import Belief, Interest, JournalEntry
+from brain.memory.v2.export import export_study
+from brain.memory.v2.models import Belief, JournalEntry
 from brain.memory.v2.pad import OCTANTS, octant_words
 from brain.memory.v2.persona import PersonaBook, PersonaError, drift, persona_lines
 from brain.memory.v2.store import V2Data
@@ -552,212 +553,32 @@ def install(app: typer.Typer, memory_app: typer.Typer, console: Console) -> None
             console, f"Voltei ao jeito da versão {target}. Agora estou na versão {new.version}."
         )
 
-    interests_app = typer.Typer(
-        help="Os meus interesses e o que eu acho deles.", invoke_without_command=True
-    )
-    memory_app.add_typer(interests_app, name="interests")
-
-    @interests_app.callback()
-    def interests(ctx: typer.Context) -> None:
-        """Lista os temas que me interessam, com a posição e as razões. Subcomando: forget."""
-        if ctx.invoked_subcommand is not None:
-            return
-        data = _open(console)
-        try:
-            rows = InterestBook(data).all()
-        finally:
-            data.close()
-        if not rows:
-            voice.say(console, "Ainda não tenho interesses próprios.")
-            return
-        table = Table(header_style="bold")
-        for column in ("Id", "Tema", "Intensidade", "Eu acho", "Estudado em", "Razões"):
-            table.add_column(column, overflow="fold")
-        for i in rows:
-            table.add_row(
-                i.id,
-                i.topic,
-                f"{i.intensity:.2f}",
-                STANCE_WORDS[i.stance],
-                _local(i.last_studied_at) if i.last_studied_at else "ainda não",
-                "; ".join(i.reasons),
-            )
-        console.print(table)
-        voice.say(
-            console,
-            "Meu gosto é de segunda mão: eu li sobre isso, não vivi. "
-            "Para apagar um tema: juniper memory interests forget <id>",
-        )
-
-    @interests_app.command("forget")
-    def interests_forget(
-        interest_id: Annotated[str, typer.Argument(help="Id do interesse.")],
-        yes: Annotated[
-            bool, typer.Option("--yes", "-y", help="Não pergunta antes de apagar.")
-        ] = False,
-    ) -> None:
-        """Apaga um interesse para sempre."""
-        data = _open(console)
-        try:
-            found = data.interests.get(interest_id.strip())
-            if found is None:
-                voice.say(console, f"Não achei o interesse {interest_id}.", "red")
-                raise typer.Exit(1)
-            voice.say(console, f"Vou esquecer o meu interesse por {found.topic}.")
-            if not yes and not typer.confirm("Pode apagar?", default=False):
-                voice.say(console, "Ok, não apaguei nada.")
-                return
-            InterestBook(data).forget(found.id)
-        finally:
-            data.close()
-        voice.say(console, "Esqueci esse interesse.")
-
-    knowledge_app = typer.Typer(
-        help="O que eu anotei estudando, com a incerteza de cada nota.", invoke_without_command=True
-    )
-    memory_app.add_typer(knowledge_app, name="knowledge")
-
-    def _find_interest(data: V2Data, wanted: str) -> Interest | None:
-        wanted = wanted.strip()
-        return data.interests.get(wanted) or InterestBook(data).find(wanted)
-
-    @knowledge_app.callback()
-    def knowledge(ctx: typer.Context) -> None:
-        """Lista os temas que estudei, em que passo estão e quantas notas tenho de cada."""
-        if ctx.invoked_subcommand is not None:
-            return
-        data = _open(console)
-        try:
-            book = NoteBook(data)
-            rows = [
-                (i, len(book.claims(i.id)), len(book.questions(i.id)))
-                for i in InterestBook(data).all()
-            ]
-        finally:
-            data.close()
-        rows = [r for r in rows if r[0].level or r[1]]
-        if not rows:
-            voice.say(console, "Ainda não estudei nada, então não tenho notas.")
-            return
-        table = Table(header_style="bold")
-        for column in ("Tema", "Passo", "Notas", "Perguntas em aberto", "Estudado em"):
-            table.add_column(column, overflow="fold")
-        for i, claims, asks in rows:
-            table.add_row(
-                i.topic,
-                str(i.level),
-                str(claims),
-                str(asks),
-                _local(i.last_studied_at) if i.last_studied_at else "ainda não",
-            )
-        console.print(table)
-        voice.say(
-            console,
-            "Isso é conhecimento de segunda mão: o que eu sei de cabeça e o que você me ensinou. "
-            "Para ver: juniper memory knowledge show <tema>. Para apagar: knowledge forget <tema>",
-        )
-
-    @knowledge_app.command("show")
-    def knowledge_show(
-        topic: Annotated[str, typer.Argument(help="O tema (ou o id do interesse).")],
-    ) -> None:
-        """Mostra as notas de um tema, com a incerteza, a origem e o passo de cada uma."""
-        data = _open(console)
-        try:
-            found = _find_interest(data, topic)
-            if found is None:
-                voice.say(console, f"Não achei o tema {topic}.", "red")
-                raise typer.Exit(1)
-            notes = NoteBook(data).of(found.id)
-        finally:
-            data.close()
-        voice.say(console, f"{found.topic}: passo {found.level}, {len(notes)} nota(s).")
-        if not notes:
-            return
-        table = Table(header_style="bold")
-        for column in ("Id", "Tipo", "Nota", "Incerteza", "Origem", "Passo"):
-            table.add_column(column, overflow="fold")
-        for n in notes:
-            table.add_row(
-                n.id,
-                "pergunta" if n.kind == "pergunta" else "afirmação",
-                n.text,
-                n.uncertainty if n.kind == "afirmacao" else "-",
-                f"web ({', '.join(n.domains)})" if n.domains else n.source,
-                str(n.level),
-            )
-        console.print(table)
-
-    @knowledge_app.command("forget")
-    def knowledge_forget(
-        topic: Annotated[str, typer.Argument(help="O tema (ou o id do interesse).")],
-        yes: Annotated[
-            bool, typer.Option("--yes", "-y", help="Não pergunta antes de apagar.")
-        ] = False,
-    ) -> None:
-        """Apaga as notas de um tema (o interesse e a minha posição ficam; o passo recomeça)."""
-        data = _open(console)
-        try:
-            found = _find_interest(data, topic)
-            if found is None:
-                voice.say(console, f"Não achei o tema {topic}.", "red")
-                raise typer.Exit(1)
-            count = len(NoteBook(data).of(found.id))
-            voice.say(console, f"Vou apagar as {count} nota(s) que tenho sobre {found.topic}.")
-            if not yes and not typer.confirm("Pode apagar?", default=False):
-                voice.say(console, "Ok, não apaguei nada.")
-                return
-            NoteBook(data).forget(found.id)
-            data.interests.update(found.id, level=0)
-        finally:
-            data.close()
-        voice.say(console, "Esqueci essas notas.")
-
-    study_app = typer.Typer(help="Ensinar a Juniper a partir de um texto.", no_args_is_help=True)
-    app.add_typer(study_app, name="study")
-
-    @study_app.command("add")
-    def study_add(
-        source: Annotated[
-            str, typer.Argument(help="Arquivo de texto, ou - para ler da entrada padrão.")
-        ],
-        topic: Annotated[
-            Optional[str],  # noqa: UP045
-            typer.Option("--topic", "-t", help="O tema (padrão: o nome do arquivo)."),
+    @memory_app.command("study-export")
+    def study_export(
+        output: Annotated[
+            Optional[Path],  # noqa: UP045
+            typer.Option("--output", "-o", help="Grava neste arquivo em vez de imprimir."),
         ] = None,
+        vectors: Annotated[
+            bool, typer.Option("--vectors", help="Inclui os vetores de embedding.")
+        ] = False,
     ) -> None:
-        """Ela lê o texto e anota o que ele afirma, como conhecimento vindo do documento.
-
-        É administrativo, como `memory dream`: na VPS use `-` e o `docker compose exec -T`.
-        Só o texto é lido (nada de endereço), até 100 KB, e texto com segredo é recusado.
-        """
-        import sys
-        from pathlib import Path
-
-        from brain.memory.v2.teach import MAX_TEXT_BYTES, TeachError
-
-        if source == "-":
-            if not topic:
-                voice.say(console, 'Com a entrada padrão, diga o tema: --topic "..."', "red")
-                raise typer.Exit(1)
-            text = sys.stdin.read(MAX_TEXT_BYTES + 1)
-        else:
-            path = Path(source).expanduser()
-            if not path.is_file():
-                voice.say(console, f"Não achei o arquivo {source}.", "red")
-                raise typer.Exit(1)
-            with path.open("rb") as handle:
-                raw = handle.read(MAX_TEXT_BYTES + 1)
-            text = raw.decode("utf-8", errors="replace")
-            topic = topic or path.stem.replace("_", " ").replace("-", " ")
+        """Exporta os temas de estudo e as notas em JSON (só leitura, não altera o banco)."""
+        data = _open(console)
         try:
-            from brain.memory.v2.service import run_teach
-
-            report = asyncio.run(run_teach(text, topic or ""))
-        except (TeachError, MemoryUnavailableError) as exc:
-            voice.say(console, str(exc), "red")
-            raise typer.Exit(1) from None
-        voice.say(console, report.text())
+            payload = export_study(data, vectors)
+        finally:
+            data.close()
+        text = json.dumps(payload, ensure_ascii=False, indent=2)
+        if output is None:
+            typer.echo(text)
+            return
+        output.write_text(text + "\n", encoding="utf-8")
+        voice.say(
+            console,
+            f"{len(payload['interests'])} tema(s) e {len(payload['study_notes'])} nota(s) "
+            f"exportados para {output}.",
+        )
 
     @memory_app.command("prompt")
     def prompt(

@@ -37,17 +37,11 @@ def test_the_menu_icons_are_drawn_with_the_dom_and_follow_the_text_color() -> No
     assert "icon(page.id)" in (ASSETS / "app.js").read_text()
 
 
-def test_the_studies_screen_asks_for_nine_themes_per_page() -> None:
-    source = (ASSETS / "pages" / "studies.js").read_text()
-    assert "TOPICS_PER_PAGE = 9" in source
-    assert 'api("/interests", { limit: 200' not in source  # no longer loads everything at once
-
-
 def test_every_registered_page_has_its_module_and_a_render_function() -> None:
     pages = pages_registry()
     ids = [p[0] for p in pages]
     assert ids == [
-        "visao", "memorias", "central", "estudos", "sonhos", "conversas",
+        "visao", "memorias", "central", "sonhos", "conversas",
         "ocorrencias", "pesquisa", "afetos", "evolucao", "tarefas", "auditoria", "logs", "saude",
         "usuarios",
     ]  # fmt: skip
@@ -112,15 +106,6 @@ async def test_the_shell_and_every_module_are_served_after_login() -> None:
             assert body == script.read_bytes()
     finally:
         await dash.stop()
-
-
-def test_the_studies_page_shows_each_notes_uncertainty_source_and_step() -> None:
-    page = (ASSETS / "pages" / "studies.js").read_text()
-    for needle in ("n.uncertainty", "n.source", "n.level", "pergunta em aberto", "/notes"):
-        assert needle in page, needle
-    # the labels the person reads for the three uncertainty levels
-    for label in ("firme", "incerteza média", "incerta"):
-        assert label in page, label
 
 
 def test_conversations_never_show_a_reply_that_followed_tools_and_handle_the_switch_off() -> None:

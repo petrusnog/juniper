@@ -8,7 +8,6 @@ const SHAPES = {
   visao: [["rect", { x: 3, y: 3, width: 7, height: 9 }], ["rect", { x: 14, y: 3, width: 7, height: 5 }], ["rect", { x: 14, y: 12, width: 7, height: 9 }], ["rect", { x: 3, y: 16, width: 7, height: 5 }]],
   memorias: [["ellipse", { cx: 12, cy: 5, rx: 9, ry: 3 }], ["path", { d: "M3 5v14a9 3 0 0 0 18 0V5" }], ["path", { d: "M3 12a9 3 0 0 0 18 0" }]],
   central: [["circle", { cx: 12, cy: 12, r: 10 }], ["circle", { cx: 12, cy: 12, r: 6 }], ["circle", { cx: 12, cy: 12, r: 2 }]],
-  estudos: [["path", { d: "M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" }], ["path", { d: "M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" }]],
   sonhos: [["path", { d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" }]],
   conversas: [["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" }]],
   ocorrencias: [["path", { d: "m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z" }], ["path", { d: "M12 9v4" }], ["path", { d: "M12 17h.01" }]],

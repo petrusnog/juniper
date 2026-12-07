@@ -1,7 +1,7 @@
 """The nightly pass, "o inconsciente" (ADR-017, section 9): the skeleton.
 
 Once a day the server reads what happened since the last pass and updates the layers. This
-module is the frame; the content comes from phases (observe, reflect, affect, persona, interests),
+module is the frame; the content comes from phases (observe, reflect, affect, persona),
 each one a small object with a ``run(ctx)``.
 
 - **Collection:** sessions with something new (``turns_total > turns_read``), left alone while
@@ -178,8 +178,6 @@ class PhaseContext:
     reflect: LLMProvider | None = None
     embedder: Any | None = None
     memory: Any | None = None  # the v1 LongTermMemory, for the observation pipeline
-    # The web for the study (ADR-031): ``(SearchRouter, Fetcher)``, or ``None`` without a provider.
-    web: Any | None = None
     dry_run: bool = False
     clock: Callable[[], datetime] = utcnow
     state: dict[str, Any] = field(default_factory=dict)  # what one phase hands the next
@@ -228,7 +226,7 @@ class Phase(Protocol):
 
 
 # The phases whose notes tell how she changed (the diary "Como mudei").
-CHANGE_PHASES = ("persona", "self", "world")
+CHANGE_PHASES = ("persona", "self")
 MAX_CHANGE_LINES = 12
 
 
@@ -243,20 +241,15 @@ def default_phases() -> list[Phase]:
         EmotionRestPhase,
         PrunePhase,
         SelfBeliefPhase,
-        WorldBeliefPhase,
     )
-    from brain.memory.v2.study import InterestSeedPhase, StudyPhase
 
-    # NREM (consolidate): observe, reflect, feel, study, what the web taught; REM (reprocess the
+    # NREM (consolidate): observe, reflect, feel; REM (reprocess the
     # emotion): the states become traits, her history becomes self-knowledge, the charge of the
     # memories cools; then the pruning (ADR-030, section 9).
     return [
         ObservationPhase(),
         BeliefReflectionPhase(),
         AffectPhase(),
-        InterestSeedPhase(),
-        StudyPhase(),
-        WorldBeliefPhase(),
         PersonaPhase(),
         SelfBeliefPhase(),
         RefinePhase(),
@@ -314,7 +307,6 @@ class NightRunner:
         reflect: LLMProvider | None = None,
         embedder: Any | None = None,
         memory: Any | None = None,
-        web: Any | None = None,
         clock: Callable[[], datetime] = utcnow,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -325,7 +317,6 @@ class NightRunner:
         self.reflect = reflect
         self.embedder = embedder
         self.memory = memory
-        self.web = web
         self.clock = clock
         self._monotonic = monotonic
 
@@ -355,7 +346,6 @@ class NightRunner:
             reflect=self.reflect,
             embedder=self.embedder,
             memory=self.memory,
-            web=self.web,
             dry_run=dry_run,
             clock=self.clock,
         )

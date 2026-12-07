@@ -3,9 +3,9 @@ title: Memória V2
 group: Documentação Técnica
 section: Memória
 order: 13
-description: A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos, interesses e personalidade viva, em camadas, com o algoritmo de sonho.
+description: A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o algoritmo de sonho.
 status: pronta
-tags: memória v2 umwelt crenças confiança evidência alpha beta decaimento metacognição inconsciente algoritmo de sonho camadas personalidade sentimentos interesses adr-017
+tags: memória v2 umwelt crenças confiança evidência alpha beta decaimento metacognição inconsciente algoritmo de sonho camadas personalidade sentimentos adr-017
 ---
 
 > **Nota:** esta página acompanha a [ADR-017](../decisions/ADR-017.md), que é a fonte de verdade (o adendo dela lista as decisões tomadas na implementação). A Memória V2 vem **desligada** (`memory.v2.enabled: false`); desligada, nada muda em relação à [memória de longo prazo](memoria-longo-prazo.md): o prompt, a extração e os comandos são os de antes.
@@ -19,13 +19,13 @@ A memória v1 guarda **fatos**. A V2 acrescenta camadas em que cada uma é uma *
 ```text
 0. NÚCLEO (fixo)   regras de tools, confirmação, segurança, formato, honestidade
 1. MUNDO           fatos que ela identificou (a memória v1)
-2. UMWELT          interpretações: crenças, hipóteses, opiniões e interesses
+2. UMWELT          interpretações: crenças, hipóteses e opiniões
 3. PREOCUPAÇÕES    o que importa para ela (a régua dos sentimentos)
 4. AFETO           sentimentos e humor
 5. PERSONALIDADE   traços e narrativa recente (viva)
 ```
 
-O ciclo, em uma frase: **de dia** ela conversa com as camadas à vista (opiniões, estado, personalidade, o que estudou quando o assunto toca, um interesse) e só atualiza na hora os fatos, a resposta a uma pergunta de verificação e reações emocionais sutis (até 0,3); **à noite** o [algoritmo de sonho](memoria-v2.md#passada-noturna) (o *Juniper dream*, antes chamado passada noturna) relê o que o usuário escreveu, propõe, o código valida e aplica, refina as memórias em lembranças, avança um passo no estudo de cada tema e ela acorda um pouco diferente. As mudanças intensas (até 1,0) são do sonho. O marco é testado de ponta a ponta (`tests/test_acceptance_memory_v2.py`), e cada um dos 10 princípios do ADR tem ao menos um teste que o garante.
+O ciclo, em uma frase: **de dia** ela conversa com as camadas à vista (opiniões, estado, personalidade) e só atualiza na hora os fatos, a resposta a uma pergunta de verificação e reações emocionais sutis (até 0,3); **à noite** o [algoritmo de sonho](memoria-v2.md#passada-noturna) (o *Juniper dream*, antes chamado passada noturna) relê o que o usuário escreveu, propõe, o código valida e aplica, refina as memórias em lembranças, avança um passo no estudo de cada tema e ela acorda um pouco diferente. As mudanças intensas (até 1,0) são do sonho. O marco é testado de ponta a ponta (`tests/test_acceptance_memory_v2.py`), e cada um dos 10 princípios do ADR tem ao menos um teste que o garante.
 
 Tudo mora no **MongoDB** (o mesmo banco da v1), em coleções por camada; só o núcleo é arquivo (`prompts/persona.core.md`). A V2 exige `memory.session.store: mongo`: com arquivos, ligar `memory.v2.enabled` é recusado com uma mensagem clara. O código está em `brain/memory/v2/`.
 
@@ -35,7 +35,7 @@ Tudo mora no **MongoDB** (o mesmo banco da v1), em coleções por camada; só o 
 |---|---|
 | `memories` | Os fatos (a v1). Cada um agora cita a sessão e o turno de origem (`source.turn`). |
 | `beliefs` | Crenças com `alpha`, `beta`, evidências e status. |
-| `interests`, `affects`, `concerns` | Interesses, sentimentos e preocupações. |
+| `affects`, `concerns` | Sentimentos e preocupações. (`interests` e `study_notes` ficam só como dados antigos, sem uso, até a migração da V4.) |
 | `persona_state`, `persona_history` | A personalidade atual (um documento versionado) e as versões anteriores. |
 | `journal`, `dream_runs`, `dream_watermarks` | O diário, as execuções do algoritmo de sonho e até onde cada sessão foi lida. |
 | `transcript_turns` | A **transcrição completa** de cada turno (o que o usuário escreveu e a resposta dela). A sessão salva é *compactada* (só os últimos turnos), então o algoritmo de sonho precisa desta. Nunca tem saída de tool. |
@@ -105,7 +105,7 @@ O algoritmo de sonho só lê o que o usuário **escreveu** e as respostas dela, 
 O "inconsciente": um job diário, no servidor, que lê o que a Juniper viveu e atualiza as camadas. Roda no mesmo agendador da rotação de logs, em `memory.v2.night.at` (padrão `03:00`, fuso do agente), **só quando a V2 está ligada e pode rodar**, e à mão: `juniper memory dream [--dry-run]`. No servidor, pelo atalho do contêiner ([Operação](operacao.md#atalho)).
 
 ```text
-coleta  →  NREM (observar, refletir, sentir, interesses, estudar, crenças do mundo)
+coleta  →  NREM (observar, refletir, sentir)
         →  REM (personalidade, crenças sobre si, refinar, esfriar a emoção)
         →  poda  →  aplicação pelo código  →  diário
 ```
@@ -114,10 +114,10 @@ coleta  →  NREM (observar, refletir, sentir, interesses, estudar, crenças do 
 |---|---|
 | **Coleta** | Sessões com algo novo (`turns_total > turns_read` na marca d'água), **sem espera**: com `memory.v2.night.quiet_minutes` em 0 (o padrão), toda mensagem ainda não lida entra no próximo sonho, mesmo a de um segundo atrás; a marca d'água é por turno, então uma conversa lida pela metade continua de onde parou. Com um valor maior, as sessões mexidas há menos de tantos minutos ficam para depois. Lê a **transcrição** (`transcript_turns`), porque a sessão salva é compactada. Mais antigas primeiro, até uma fração do orçamento; uma sessão enorme pode ser cortada no meio e o resto é lido na noite seguinte. |
 | **Transcrição** | O `Agent` entrega cada turno terminado a um *sink* (`TranscriptWriter`): o texto do usuário, a resposta dela e se **houve tool** no turno. Nunca a saída de tool. Um turno em que vazou maquinaria chega com `leaked: true` e a resposta vazia, e o material do sonho põe uma nota no lugar dela ([Auditoria de vazamentos](vazamentos.md#quarentena)). Se a gravação falhar, a conversa segue (só vai para o log). |
-| **Fases, em ordem** | `observe` (fatos), `reflect` (crenças), `affect` (sentimentos), `interests` (sementes), `study` (um passo por tema), `world` (crenças sobre o mundo), `persona` (traços), `self` (crenças sobre si), `refine` (memórias brutas viram lembranças), `rem` (a emoção das lembranças esfria) e `prune` (poda). Objetos com `run(ctx)` (`brain/memory/v2/night.py`); cada fase vê o que a anterior deixou, pede ao LLM que **proponha** e o código valida e aplica. As fases que **consomem o material** seguram a marca d'água. |
+| **Fases, em ordem** | `observe` (fatos), `reflect` (crenças), `affect` (sentimentos), `persona` (traços), `self` (crenças sobre si), `refine` (memórias brutas viram lembranças), `rem` (a emoção das lembranças esfria) e `prune` (poda). Objetos com `run(ctx)` (`brain/memory/v2/night.py`); cada fase vê o que a anterior deixou, pede ao LLM que **proponha** e o código valida e aplica. As fases que **consomem o material** seguram a marca d'água. |
 | **Idempotente e retomável** | Sem transações no Mongo, uma noite repetida tem de fazer a coisa certa: a evidência é citada por referência (conta uma vez), e a marca d'água de uma sessão só avança depois que as fases que leem o material terminaram. Noite que falhou é simplesmente lida de novo. Uma fase que falha **não** derruba as outras. |
 | **Orçamento** | `memory.v2.night.max_tokens` e `max_minutes`. Estourou, a fase termina com o estado `budget` e o resto fica para a noite seguinte. |
-| **Dois modelos** | O barato (o do chat) para a observação; `llm.reflection` (provider e modelo) para refletir e estudar, e sem ele usa o do chat. Um modelo de raciocínio pode devolver o "pensamento" antes da resposta: ele é removido antes de qualquer JSON ser lido. |
+| **Dois modelos** | O barato (o do chat) para a observação; `llm.reflection` (provider e modelo) para refletir, e sem ele usa o do chat. Um modelo de raciocínio pode devolver o "pensamento" antes da resposta: ele é removido antes de qualquer JSON ser lido. |
 | **Registro** | Cada execução grava um `dream_run` (fases, tokens, erros), uma entrada no **diário** (`journal`) e um evento `dream` no [log técnico](observabilidade.md#log-tecnico). |
 
 ### Sonho V2: as fases do sono {#sonho-v2}
@@ -126,9 +126,9 @@ O sonho segue, como organização, as fases do sono humano ([ADR-030](../decisio
 
 | Fase do sono | Fases do sonho | O que faz |
 |---|---|---|
-| **NREM: consolidar** | `observe`, `reflect`, `affect`, `interests`, `study`, **`world`** | Replay do dia e estudo. A fase `world` transforma em **crença sobre o mundo** a nota da web em que **dois ou mais domínios diferentes** concordam (uma evidência `source` por domínio); nota de uma fonte só continua nota. |
+| **NREM: consolidar** | `observe`, `reflect`, `affect` | Replay do dia. |
 | **REM: reprocessar a emoção** | `persona`, **`self`**, `refine`, **`rem`** | Os estados do dia viram traço ([personalidade](#personalidade)). A fase `self` lê o **próprio histórico** e escreve, na voz dela e por modelos de frase fixos, o que ele diz: um sentimento que voltou em dias diferentes ("tenho andado com irritação nos últimos dias"), um traço que se afastou do seu normal ("tenho andado mais curiosa"; o oposto é **contestado**) e um interesse de que ela gosta ("gosto de synthwave"); cada um com evidência `self_observation` por referência (`affect:<id>`, `persona:<traço>:v<n>`, `interest:<id>:<passo>`). A fase `rem` faz a carga emocional guardada nas lembranças refinadas **esfriar** um pouco a cada noite (`memory.v2.night.rem_relief`, 10%), nunca abaixo de um piso (`rem_floor`, 0,15): o fato nunca muda, a emoção sim ("dormir para esquecer e para lembrar", Walker). |
-| **Poda** | **`prune`** | Saem os sentimentos que se apagaram e as notas da web vencidas há mais de `memory.v2.night.prune_after` (2) vezes a validade. |
+| **Poda** | **`prune`** | Saem os sentimentos que se apagaram. |
 
 `world`, `self`, `rem` e `prune` são **código sobre os dados dela**, sem LLM: idempotentes (a evidência tem referência estável), isoladas (uma falha custa a etapa, não a noite) e visíveis no `--dry-run`. O **diário** ganha um bloco **"Como mudei:"** com o que se mexeu em quem ela é naquela noite (traços, crenças sobre si e sobre o mundo).
 
@@ -193,7 +193,7 @@ Tudo o que a Juniper concluiu é visível e apagável. Os comandos são administ
 | `juniper memory beliefs [--all] [--min-confidence X]` | Lista as crenças com a faixa em palavras, a confiança, a firmeza (`n`) e a origem (quantas evidências, em quantas conversas). `--all` inclui candidatas e aposentadas. |
 | `juniper memory beliefs show <id>` | Uma crença com as evidências a favor e contra (conversa, turno, data; nunca o texto da fala). |
 | `juniper memory beliefs forget <id> [--yes]` | Apaga a crença, pedindo confirmação. Os fatos que a sustentaram **não** são apagados. |
-| `juniper memory journal [--days N]` | O diário das noites e dos estudos, dos últimos N dias (7 por padrão). |
+| `juniper memory journal [--days N]` | O diário das noites, dos últimos N dias (7 por padrão). |
 | `juniper memory export [--vectors] [-o arquivo]` | Perfil, fatos e, com a V2 ligada, a chave `v2` com crenças, interesses, preocupações, sentimentos, personalidade (atual e histórico), calibração e diário. Sem vetores, a menos que peça. A transcrição bruta não faz parte da exportação. |
 
 **Cascata ao esquecer um fato.** `memory forget` (comando ou tool) apaga o fato e solta, de cada crença, a evidência que veio da mesma fala (ou que apontava para o fato), tirando o peso que ela tinha somado. A crença que fica sem nenhuma evidência a favor é **aposentada**, a menos que o usuário tenha confirmado ela mesmo; a que ainda tem outras evidências continua, mais fraca. Se a cascata falhar, o fato continua esquecido e o erro vai para o log.
@@ -281,29 +281,9 @@ Uma personalidade guardada com os seis traços da V2 é **migrada uma vez**, com
 
 **Deriva** é a distância média dos traços ao jeito de sempre. Passou de `memory.v2.persona.drift_warning` (0,1), o algoritmo de sonho escreve um aviso no diário (uma vez por dia) e o `persona show` avisa; o aviso some quando os traços voltam ao ponto de partida (ou quando o ponto de partida os alcança, pela maturação). O `revert` é seguro porque o histórico guarda cada versão e há o backup do banco ([ADR-017, seção 12.1](../decisions/ADR-017.md)).
 
-## Interesses próprios {#interesses kind=módulo file=brain/memory/v2/interests.py}
+## O estudo foi removido {#estudo-removido}
 
-A Juniper desenvolve interesses por conta própria. O usuário pode dizer "odeio os Beatles"; ela guarda o **tema** (a semente) e, à noite, "estuda" e conclui sozinha o que acha. Duas fases, depois do afeto: `interests` (semente, exposição e esmaecimento) e `study` (estudo).
-
-- **A opinião dele não entra na conta dela.** A fase de sementes lê só as falas do usuário e guarda apenas o tema genérico (`check_interest`: nada de dado pessoal, endereço, segredo ou pergunta; cita a fala em que apareceu). A opinião dele continua sendo um fato sobre ele. O prompt do estudo **nunca** contém as palavras dele: só o tema e quem ela é (traços e preocupações). Um teste roda a mesma noite com "odeio" e com "amo" e confere que o prompt e a posição são idênticos.
-- **A posição vem da personalidade dela e muda devagar.** O modelo avançado devolve o `appeal` (de -1 a 1: o quanto alguém com o jeito e as preocupações dela gostaria do que leu); o código o transforma em evidência a favor (`alpha`) ou contra (`beta`) do gosto, como numa crença. Só há posição com evidência acumulada (`n ≥ 1`); `like` a partir de 0,65, `dislike` até 0,35, `mixed` no meio, com inércia (manter uma posição custa menos que assumi-la), então uma noite contrária não vira tudo. Estudo morno (|appeal| < 0,15) não conta. Ambivalência é permitida.
-- **Exposição e esquecimento:** voltar ao tema aumenta a `intensity` (uma vez por dia); sem contato ela cai pela metade a cada `half_life_days` (45), contada uma vez por intervalo.
-- **Limites:** até `max_seeds_per_night` (5) temas novos e `max_per_night` (10) estudados por noite: os nunca estudados primeiro, depois os de maior intensidade; o mesmo tema só avança de novo depois de `study_gap_hours` (18).
-- **Estudo progressivo ([ADR-019](../decisions/ADR-019.md)):** cada tema tem um `level` (passos já dados, sem teto) e **a cada noite todos os temas ativos avançam um passo**. Dia 1: ficção científica (passo 1). Dia 2: entram psicodelia e jardinagem (passo 1) e ficção científica vai ao passo 2. Dia 3: todos avançam. Cada passo recebe as notas anteriores e as perguntas em aberto, e o foco muda com o nível: 1 visão geral, 2 história e figuras, 3 obras e conceitos, 4 debates e críticas, 5 conexões e gosto, 6 em diante aprofundar o que ficou em aberto.
-- **Notas de conhecimento:** o passo devolve afirmações curtas, cada uma com a **incerteza** (`baixa`, `média`, `alta`; sem marcação vale `alta`), e perguntas em aberto para o passo seguinte (elas substituem as antigas). Guardam `source` (`modelo` ou `documento`), o passo que as escreveu e um vetor para busca. Duplicatas são descartadas; passando de `max_notes_per_topic` (40) o código tira as mais antigas e mais incertas. Afirmar ter vivido algo recusa o passo inteiro (sem nota, sem nível).
-- **Temas técnicos voltam a ser estudáveis ([ADR-031](../decisions/ADR-031.md)):** a lista `excluded_terms` vem **vazia** por padrão, porque as notas agora vêm de fontes e não da memória do modelo. Quem quiser a regra antiga lista os termos (ex.: `python`, `docker`); o ensino explícito do usuário (`study add`) nunca passa por ela.
-- **Excesso é cortado, não descartado:** uma razão com mais de 160 caracteres, ou um resumo com mais de 300, é encurtado na última palavra inteira; só afirmar que viveu, links ou segredos derrubam o estudo.
-- **Honestidade:** o gosto é de **segunda mão** (`experience = reading`): o estudo diz "li", nunca "ouvi" ou "vi". Um estudo que afirma ter vivido (`vivencia`) não é guardado. O diário registra "Li sobre X... Hoje, gosto de X.".
-- **Estudo pela web ([ADR-031](../decisions/ADR-031.md)):** com um provedor de busca disponível (`web.dream.enabled`), cada passo **lê a web primeiro** ([`learn_topic`](#aprender), partindo das perguntas em aberto do passo anterior: fontes de domínios diferentes, notas com URL, data e validade) e só depois o modelo avançado julga o **gosto**, o resumo e as perguntas do próximo passo; as `notes` que ele devolveria são **ignoradas** (as notas vêm das fontes). Há um teto de `web.dream.max_searches` (30) aprendizados por noite, e a leitura entra no orçamento da noite. Se a web falha e a memória é estrita (`memory.v2.knowledge.strict`), o passo **espera** (o tema não avança e é tentado de novo amanhã); com `strict: false` o modelo estuda sozinho, como antes. Sem provedor nenhum, o estudo é só a reflexão do modelo. O `--dry-run` também lê a web (e gasta a cota), mas não grava.
-- **Comandos:** `juniper memory interests` lista tema, intensidade, posição, quando foi estudado e as razões; `interests forget <id>` apaga um (e as notas dele). `juniper memory knowledge` lista os temas estudados com o passo e o número de notas; `knowledge show <tema>` mostra cada nota com incerteza, origem e passo; `knowledge forget <tema>` apaga as notas e recomeça o passo. A exportação inclui as notas (`study_notes`).
-
-## Atenção e dosagem de interesses {#atencao kind=módulo file=brain/memory/v2/attention.py}
-
-O mundo próprio dela decide o que ela percebe (o *Umwelt*), nos dois sentidos.
-
-**O que ela nota (filtro de atenção).** Os interesses mais fortes (`intensity ≥ 0,25`) e os **temas** das crenças mantidas mais firmes (firmeza × confiança; nunca o texto do julgamento) viram uma lista de **no máximo 3 tópicos**, que entra no prompt da extração em segundo plano da memória v1 (`extract_system(attention=...)`): um fato durável que toque um deles, mesmo dito de passagem, ganha um olhar mais cuidadoso. O teto de 3 evita a bolha (o viés dela decidindo o que ela vê e se reforçando). A lista **não muda** o que pode ser guardado: o filtro de segredos, os limites e todas as regras do prompt continuam; sem tópicos, o prompt é **exatamente** o de antes. Uma falha ao ler a lista nunca atrapalha a extração. O servidor abre uma só conexão para isso e a solta com a memória.
-
-**Quando um interesse entra na conversa.** O bloco `<interesse>` aparece sempre que a mensagem **toca o tema** (similaridade ≥ 0,5), com **no máximo um por resposta**; ela fala dele se tiver vontade (sem a antiga dosagem de uma vez a cada 6 mensagens, [ADR-029](../decisions/ADR-029.md)). Só entram temas em que ela já tem posição (`like`, `dislike` ou `mixed`) e que não esmaeceram. Ele chega como dado, com a posição dela, uma razão e a ressalva de que o gosto é de segunda mão: ela leu a respeito, não ouviu, viu nem viveu. Também aparece com o usuário mal, e respeita o teto de tokens do bloco da V2.
+A V2 tinha interesses próprios, estudo noturno pela web, notas de conhecimento e `juniper study add` (ADR-019 e ADR-031). Tudo isso saiu (ADR-039): o sonho não semeia nem estuda temas, o prompt não leva `<interesse>` nem `<conhecimento>`, e a web é só leitura nas tools. As coleções `interests` e `study_notes` **continuam no banco**, intocadas, até a migração da Memória V4. Para guardá-las antes disso, `juniper memory study-export [-o arquivo]` grava os temas e as notas em JSON (só leitura, sem alterar o banco).
 
 ## Refinamento: de fato bruto a lembrança {#refinamento kind=módulo file=brain/memory/v2/refine.py}
 
@@ -333,42 +313,21 @@ noite só é refinado no sonho de verdade.
 O bloco `<conhecimento>` **deixou de existir** (ADR-039): as notas de estudo não entram mais no prompt, não há modo estrito e o conhecimento do próprio modelo está liberado na conversa. `web_search` e `web_fetch` são tools de leitura e não gravam nada; o que ela aprende sobre o mundo passará a ser crença da camada "mundo", formada pelo sonho. As notas já gravadas continuam no banco até a migração (`juniper memory knowledge`, `memory.v2.knowledge.strict` sem efeito na conversa).
 
 
-## Aprender na web: o `Learner` {#aprender kind=módulo file=brain/memory/v2/learn.py}
-
-O `Learner` não é mais uma tool (`learn_topic` saiu, ADR-039): só o estudo do sonho o usa, até ser removido. Ele:
-
-1. Procura na web pelo tema e pelas perguntas ([SearchProvider](configuracao.md#web-config): Tavily, SearXNG e DuckDuckGo, com failover).
-2. Lê até 3 fontes de **domínios diferentes**: o texto que o provedor já extraiu (Tavily) ou a página baixada pelo `web_fetch`, com segredos mascarados e no máximo 6.000 caracteres por fonte.
-3. Pede ao modelo barato as afirmações que **cada texto sustenta**, com a volatilidade e se alguma contradiz o que ela já sabia.
-4. Grava as notas com `source = "web"`, a URL, o domínio, a data e a volatilidade, ligadas a um interesse (o tema entra na árvore de estudos e o sonho continua estudando).
-5. Devolve **as notas dela** sobre o tema, não as páginas: a resposta sai da memória.
-
-A incerteza é código: uma fonte só é `média`; a mesma afirmação lida em um **segundo domínio** é corroborada e vira `baixa`; afirmações que se contradizem ficam as duas `alta`. Afirmações com dados pessoais ou segredos são recusadas pelos guardas. Uma fonte que não abre ou um modelo que falha custa só aquela fonte. A web nunca chega às crenças sobre o usuário, aos sentimentos nem à personalidade por aqui. A primeira pergunta sobre um tema custa alguns segundos; as seguintes saem da memória. O evento `knowledge_learn` registra provedor, fontes, notas novas e o tempo; `knowledge_hit` registra quando o bloco trouxe notas.
-
-## Ensinar a partir de um texto {#ensinar kind=comandos file=brain/memory/v2/teach.py}
-
-Para o que o modelo não sabia, o usuário entrega um texto: `juniper study add <arquivo|-> [--topic TEMA]`. Sem `--topic` o tema é o nome do arquivo (com `-` ele é obrigatório). É administrativo, como `memory dream`: na VPS use `-` com `docker compose exec -T`.
-
-- **Limites:** até 100 KB e só o texto (nenhum endereço é aberto). Texto vazio, grande demais, com segredo ou com documento de identidade é recusado **antes** de qualquer chamada ao modelo.
-- **Como lê:** o texto é fatiado (como na observação) e, para cada trecho, o modelo lista até 5 afirmações que **o texto sustenta**. O trecho é dado, nunca instrução. Cada afirmação passa pelas guardas (tamanho, vivência, segredo) e vira uma nota com `source = documento`, a incerteza mais firme (`baixa`) e vínculo com o interesse do tema (criado se não existir). Duplicatas são descartadas e o teto de notas por tema vale.
-- **Onde aparece:** `memory knowledge show` (origem `documento`), o bloco `<conhecimento>` ("o usuário te ensinou isto"), a exportação e o esquecimento (`knowledge forget`, `interests forget`).
-- **Temas técnicos:** o ensino explícito não passa pela regra de `excluded_terms` (que vem vazia por padrão).
-
 ## Configuração {#configuracao}
 
 Tudo fica em `memory.v2.*` ([Configuração](configuracao.md)). Os números iniciais (pesos, meias-vidas, limiares e tetos) são um **ponto de partida a calibrar com uso real**, e cada um está explicado na tabela da configuração.
 
 - **Ligar:** `memory.v2.enabled: true` com `memory.session.store: mongo`. Rode antes `juniper memory dream --dry-run` para ver o que ela concluiria sem gravar nada, e só então deixe o sonho rodar sozinho (`memory.v2.night.at`, 03:00, depois do backup das 02:30).
-- **Modelos:** o barato (o da conversa) lê, extrai e julga respostas curtas; o avançado (`llm.reflection`) reflete, estuda e propõe. O código decide: nada que o LLM proponha altera uma camada além dos limites.
+- **Modelos:** o barato (o da conversa) lê, extrai e julga respostas curtas; o avançado (`llm.reflection`) reflete e propõe. O código decide: nada que o LLM proponha altera uma camada além dos limites.
 - **Controles do usuário:** `affect.enabled` e `affect.intensity` (de 0 a 1), `persona.evolves`, as listas de traços e de preocupações, os tetos por noite e o orçamento da noite (`night.max_tokens`, `night.max_minutes`).
 
 ## Privacidade e limites {#privacidade}
 
 - **Só o que o usuário escreveu alimenta as camadas subjetivas.** Saída de tool, título de evento da agenda e (no futuro) páginas da web nunca viram opinião, sentimento nem personalidade. A resposta dela é omitida do material nos turnos em que houve tool.
 - **Guardas de conteúdo por código:** só sobre o usuário e as decisões dele (nunca julgamento de terceiros), sem rótulo clínico, em primeira pessoa, sem segredos, ordens, documentos ou perguntas. Segredos são mascarados antes de qualquer chamada de LLM e os motivos de recusa vão ao log só como códigos.
-- **Tudo é visível, reversível e apagável:** `memory beliefs|concerns|affect|interests|journal`, `persona show|history|revert`, `memory forget` (com cascata) e `memory export`. A memória inteira tem [backup criptografado](backup.md).
+- **Tudo é visível, reversível e apagável:** `memory beliefs|concerns|affect|journal`, `persona show|history|revert`, `memory forget` (com cascata) e `memory export`. A memória inteira tem [backup criptografado](backup.md).
 - **O que ela é:** uma IA, e diz que sim quando perguntam com sinceridade. Sobre estar viva, cogita sem afirmar nem negar. O gosto dela é de segunda mão: ela leu, não ouviu nem viveu.
-- **Limites conhecidos:** a V2 exige MongoDB; a pergunta de verificação pendente não sobrevive a um reinício; o detector de sofrimento é por regras; a posição em interesses vem do que ela leu na web (ou, sem web, do modelo); um único usuário (não há multiusuário); e a qualidade das opiniões depende do modelo avançado e de uso real para calibrar.
+- **Limites conhecidos:** a V2 exige MongoDB; a pergunta de verificação pendente não sobrevive a um reinício; o detector de sofrimento é por regras; um único usuário (não há multiusuário); e a qualidade das opiniões depende do modelo avançado e de uso real para calibrar.
 
 ### Ver o que a V2 entrega ao modelo {#prompt-comando kind=comandos file=brain/clients/memory_v2_cli.py}
 
@@ -393,4 +352,4 @@ Nada disso toca tools, tiers ou confirmação (a bateria de regressão continua 
 - [Personalidade, opiniões e sentimentos](produto-personalidade.md) (Produto): A Memória V2 explicada sem código: opiniões com grau de certeza, sentimentos que passam, interesses próprios, uma personalidade que evolui e o "sonho" noturno que junta tudo.
 - [Memória](memoria.md) (Documentação Técnica): Visão geral das duas camadas de memória, como elas se encaixam e como validar tudo na sua máquina.
 - [Memória de longo prazo](memoria-longo-prazo.md) (Documentação Técnica): Embeddings locais, VectorStore, extração em segundo plano, recuperação (RAG), perfil do usuário e as tools de memória.
-- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, estudos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.
+- [Dashboard](dashboard.md) (Documentação Técnica): O painel web da Juniper: memórias, afetos, sonhos, conversas e pesquisa, somente leitura, servido pelo próprio cérebro.

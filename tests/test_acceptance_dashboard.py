@@ -69,7 +69,7 @@ async def test_after_a_night_every_page_has_its_data(
     morning: World,  # noqa: F811
 ) -> None:
     overview = await fetch(dashboard, "/api/overview")
-    assert overview["v1"]["refinada"] == 1 and overview["v2"]["interests"] == 1
+    assert overview["v1"]["refinada"] == 1
     assert overview["lastDream"]["status"] == "done" and overview["persona"]["version"] == 2
     # the dashboard reads with the real clock: the night's feeling has long faded, but it is kept
     assert overview["v2"]["affects"] == 1 and overview["affect"]["active"] is True
@@ -80,14 +80,6 @@ async def test_after_a_night_every_page_has_its_data(
     detail = await fetch(dashboard, f"/api/memories/{refined['id']}")
     assert detail["text"] == FACT and detail["from"]["id"] == raw["id"]
     assert detail["lembranca"]["como_eu_era"]["versao"] == 2
-
-    interests = await fetch(dashboard, "/api/interests")
-    topic = interests["items"][0]
-    topic_detail = await fetch(dashboard, f"/api/interests/{topic['id']}")
-    texts = {n["text"]: n for n in topic_detail["notes_list"]}
-    assert texts["os Beatles se formaram em Liverpool"]["uncertainty"] == "baixa"
-    assert texts["a banda gravou em Abbey Road"]["uncertainty"] == "média"
-    assert topic_detail["level"] == 1 and "como foi o fim da banda?" in texts
 
     beliefs = await fetch(dashboard, "/api/beliefs")
     assert beliefs["items"][0]["statement"].startswith("Acho que o Petrus se cobra demais")
@@ -128,7 +120,7 @@ async def test_the_simulator_and_the_search_work_on_the_night_data(
     assert "personalidade" in [s["name"] for s in prompt["sections"]]
     found = await fetch(dashboard, "/api/search?q=Beatles")
     kinds = {g["type"] for g in found["groups"] if g["items"]}
-    assert {"temas", "notas", "conversas"} <= kinds
+    assert {"conversas"} <= kinds
     assert found["semantic"] is True
 
 
@@ -147,7 +139,6 @@ async def test_nothing_the_dashboard_does_writes_to_the_database(
     morning: World,  # noqa: F811
 ) -> None:
     before = snapshot(morning)
-    topic = (await fetch(dashboard, "/api/interests"))["items"][0]["id"]
     belief = (await fetch(dashboard, "/api/beliefs"))["items"][0]["id"]
     memory = (await fetch(dashboard, "/api/memories?status=all"))["items"][0]["id"]
     affect = (await fetch(dashboard, "/api/affects"))["items"][0]["id"]
@@ -155,8 +146,8 @@ async def test_nothing_the_dashboard_does_writes_to_the_database(
     paths = [
         "/api/overview", "/api/memories?status=all", f"/api/memories/{memory}", "/api/beliefs",
         f"/api/beliefs/{belief}", "/api/affects", f"/api/affects/{affect}", "/api/mood",
-        "/api/persona", "/api/concerns", "/api/core", "/api/interests", f"/api/interests/{topic}",
-        "/api/notes", "/api/dreams", "/api/journal", "/api/sessions", f"/api/sessions/{session}",
+        "/api/persona", "/api/concerns", "/api/core", "/api/dreams", "/api/journal",
+        "/api/sessions", f"/api/sessions/{session}",
         "/api/prompt?message=oi+tudo+bem", "/api/search?q=Beatles", "/api/search?q=cobrei",
     ]  # fmt: skip
     for path in paths:

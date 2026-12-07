@@ -106,19 +106,11 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.beliefs.max_new_per_night` | `10` | Teto de crenças novas por noite. |
 | `memory.v2.night.rem_relief` | `0.1` | REM ([ADR-030](../decisions/ADR-030.md)): por noite, a carga emocional guardada nas lembranças refinadas cai esta fração, mas nunca abaixo de `rem_floor`; o fato não muda. |
 | `memory.v2.night.rem_floor` | `0.15` | Piso da carga emocional de uma lembrança no REM. |
-| `memory.v2.night.prune_after` | `2.0` | Poda: notas da web vencidas há mais de tantas vezes a validade saem do caderno. |
 | `memory.v2.beliefs.surprise` | `1.0` | Erro de previsão ([ADR-030](../decisions/ADR-030.md)): o peso de uma evidência inferida cresce com a surpresa, `peso × (1 + surpresa × |resultado − confiança|)`. Uma contradição de uma crença firme pesa mais que a de uma crença fraca. A palavra do usuário (explícito, confirmação, negação) mantém o peso fixo. 0 desliga. |
 | `memory.v2.opinions.always_on` | `2` | Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto com 3 fontes ou mais) entram em toda conversa, como visão geral, **de cada camada** (sobre ele, sobre ela mesma e sobre o mundo), além das que tocam o assunto. 0 desliga. |
 | `memory.v2.concerns.defaults` | cinco itens | O ponto de partida das preocupações (`id`, `name`, `weight` de 0 a 1, `description`): bem-estar do usuário, honestidade, curiosidade, capricho e autonomia do usuário. É carregado no banco na primeira vez; depois quem manda é o usuário (`juniper memory concerns set`), e mudar a lista não sobrescreve o que já existe. |
 | `memory.v2.concerns.max_monthly_change` | `0.05` | Quanto o algoritmo de sonho pode mexer num peso por mês (por item). O usuário não tem teto. |
 | `memory.v2.concerns.min_impact` | `0.8` | Impacto mínimo de um evento para a noite mexer num peso. |
-| `memory.v2.interests.max_per_night` | `10` | Temas que ela estuda por noite (lendo a web quando há provedor, [ADR-031](../decisions/ADR-031.md); senão, com o conhecimento do modelo avançado). |
-| `memory.v2.interests.max_seeds_per_night` | `5` | Temas novos que a noite pode semear a partir do que o usuário escreveu (só o tema, nunca a opinião dele). |
-| `memory.v2.interests.half_life_days` | `45` | Sem contato, a intensidade de um interesse cai pela metade nesse tempo. |
-| `memory.v2.interests.study_gap_hours` | `18` | Intervalo mínimo entre dois passos do estudo do mesmo tema (um passo por tema por noite). |
-| `memory.v2.interests.max_notes_per_topic` | `40` | Notas de afirmação por tema; passando disso, saem as mais antigas e incertas. |
-| `memory.v2.interests.max_open_questions` | `5` | Perguntas em aberto que um passo deixa para o seguinte. |
-| `memory.v2.interests.excluded_terms` | vazia | Palavras de temas que não viram tema de estudo noturno (ex.: `python`, `docker`). Vazia por padrão desde o [ADR-031](../decisions/ADR-031.md): as notas vêm da web, então o tema técnico também é estudável. O ensino explícito do usuário (`study add`) nunca passa por essa regra. |
 | `memory.v2.affect.enabled` | `true` | Liga os sentimentos da Juniper. |
 | `memory.v2.affect.intensity` | `1.0` | Escala o registro e a expressão dos sentimentos de 0 a 1; com 0, nada é registrado nem mostrado. |
 | `memory.v2.affect.emotion_half_life_hours` | `6` | Meia-vida de uma emoção: passa em horas. |
@@ -143,10 +135,6 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.persona.always_describe` | `true` | Na conversa, o bloco `<personalidade>` sempre diz como ela está hoje (todos os traços, em palavras graduadas), além do que se afastou do jeito de sempre e do que a marcou. Desligado, só diz o desvio e o que a marcou. |
 | `memory.v2.persona.drift_warning` | `0.1` | Deriva (distância média dos traços ao ponto de partida) a partir da qual entra um aviso no diário e no `persona show`. |
 | `memory.v2.persona.traits` | onze aspectos | Os traços do ponto de partida (`name`, `baseline`, `min`, `max`): o Big Five em 10 aspectos (volatilidade, retraimento, compaixão, polidez, diligência, ordem, entusiasmo, assertividade, abertura, intelecto) mais a ironia. Uma lista nova substitui a lista toda; uma personalidade guardada com outros nomes é migrada uma vez, como uma versão nova. |
-| `memory.v2.knowledge.strict` | `false` | Sem efeito na conversa desde o ADR-039: o conhecimento do modelo está liberado. Só o estudo do sonho ainda lê o valor, até ser removido. |
-| `memory.v2.knowledge.news_hours` · `memory.v2.knowledge.current_days` · `memory.v2.knowledge.stable_days` | `12` · `7` · `180` | Validade de uma nota da web pela volatilidade (`noticia`, `atual`, `estavel`). Vencida, deixa de contar como conhecimento até ela ler de novo. |
-| `memory.v2.knowledge.learn_sources` | `3` | Fontes, de domínios diferentes, lidas a cada `learn_topic`. |
-| `memory.v2.knowledge.learn_chars` | `6000` | Texto máximo de cada fonte enviado ao modelo que extrai as notas. |
 | `llm.reflection.provider` | vazio | Provider do modelo da reflexão e do estudo noturnos (`deepinfra`, `groq` ou `ollama`). Vazio usa o do chat. |
 | `llm.reflection.model` | vazio | Modelo da reflexão; um modelo mais capaz custa pouco, porque roda uma vez por dia. Vazio usa o do chat. |
 | `logging.wire` | `true` | Grava no log técnico cada requisição e resposta HTTP aos provedores de LLM e à agenda do Google, com cabeçalhos e corpos ([Observabilidade](observabilidade.md#log-tecnico)). O corpo traz o que você disse e o que voltou: segredos são mascarados e o arquivo é `600`. |
@@ -329,8 +317,6 @@ A busca na web com failover ([ADR-031](../decisions/ADR-031.md)): a memória fal
 | `web.fetch.max_bytes` | `2000000` | Tamanho máximo lido de uma página; passou disso, o resto é ignorado e o texto vem marcado como cortado. |
 | `web.fetch.max_redirects` | `3` | Redirecionamentos seguidos, cada um conferido de novo pela política. |
 | `web.fetch.max_chars` | `8000` | Teto do texto extraído que volta para o modelo. |
-| `web.dream.enabled` | `true` | O estudo do sonho lê a web quando há provedor de busca. Desligado, o estudo volta a ser só a reflexão do modelo. |
-| `web.dream.max_searches` | `30` | Teto de aprendizados (cada um é uma busca) por noite, para caber na cota gratuita. |
 | `web.search.quota_file` | `~/.juniper/web/quota.json` | O contador mensal de buscas por provedor (modo 600). Arquivo corrompido ou ausente começa o mês do zero. |
 
 ## Como adicionar uma opção {#adicionar}
