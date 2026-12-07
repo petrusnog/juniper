@@ -107,6 +107,12 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `memory.v2.night.rem_relief` | `0.1` | REM ([ADR-030](../decisions/ADR-030.md)): por noite, a carga emocional guardada nas lembranças refinadas cai esta fração, mas nunca abaixo de `rem_floor`; o fato não muda. |
 | `memory.v2.night.rem_floor` | `0.15` | Piso da carga emocional de uma lembrança no REM. |
 | `memory.v2.beliefs.surprise` | `1.0` | Erro de previsão ([ADR-030](../decisions/ADR-030.md)): o peso de uma evidência inferida cresce com a surpresa, `peso × (1 + surpresa × |resultado − confiança|)`. Uma contradição de uma crença firme pesa mais que a de uma crença fraca. A palavra do usuário (explícito, confirmação, negação) mantém o peso fixo. 0 desliga. |
+| `memory.v2.beliefs.intensity.w_extremity` | `0.35` | Peso da extremidade da valência na intensidade de uma crença ([ADR-039](../decisions/ADR-039.md)). Só a proporção entre os quatro pesos importa. A calibrar. |
+| `memory.v2.beliefs.intensity.w_activation` | `0.35` | Peso da ativação (quanto a conversa tocou a crença há pouco). |
+| `memory.v2.beliefs.intensity.w_charge` | `0.15` | Peso da carga emocional ligada à crença. |
+| `memory.v2.beliefs.intensity.w_centrality` | `0.15` | Peso da centralidade (quanto do resto se apoia nela). |
+| `memory.v2.beliefs.intensity.activation_step` | `0.25` | Quanto cada toque da conversa soma à ativação da crença (0 a 1). |
+| `memory.v2.beliefs.intensity.half_life_days` | `21` | Sem uso, a ativação cai pela metade neste tempo. |
 | `memory.v2.opinions.always_on` | `2` | Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto com 3 fontes ou mais) entram em toda conversa, como visão geral, **de cada camada** (sobre ele, sobre ela mesma e sobre o mundo), além das que tocam o assunto. 0 desliga. |
 | `memory.v2.concerns.defaults` | cinco itens | O ponto de partida das preocupações (`id`, `name`, `weight` de 0 a 1, `description`): bem-estar do usuário, honestidade, curiosidade, capricho e autonomia do usuário. É carregado no banco na primeira vez; depois quem manda é o usuário (`juniper memory concerns set`), e mudar a lista não sobrescreve o que já existe. |
 | `memory.v2.concerns.max_monthly_change` | `0.05` | Quanto o algoritmo de sonho pode mexer num peso por mês (por item). O usuário não tem teto. |

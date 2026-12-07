@@ -11,11 +11,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from brain.config import V2BeliefSettings, settings
 from brain.memory.embeddings import EmbeddingProvider
 from brain.memory.v2 import confidence as conf
-from brain.memory.v2.models import Belief, BeliefPoint, Calibration, Evidence, utcnow
+from brain.memory.v2 import intensity as weight
+from brain.memory.v2.attributes import proposed
+from brain.memory.v2.models import Belief, BeliefPoint, Calibration, Evidence, V2DataError, utcnow
 from brain.memory.v2.semantic import Hit, semantic_search
 from brain.memory.v2.store import V2Data
 
@@ -60,13 +63,16 @@ class BeliefBook:
         about: str = "user",
         origin: str = "night",
         merge: bool = True,
+        attributes: dict[str, Any] | None = None,
     ) -> tuple[Belief, bool]:
         """A new hypothesis backed by ``evidence`` (``(belief, created)``).
 
         If a live belief about the same subject already says nearly the same, the evidence goes to
         that one instead and ``created`` is False. A new belief starts from a prior that is more
-        skeptical on topics she has been wrong about.
+        skeptical on topics she has been wrong about. ``attributes`` is what the model proposed
+        (valence, category, depth, volatility): it is checked, and anything else in it is ignored.
         """
+        extra = proposed(attributes or {}, about)
         vector: list[float] = []
         model = ""
         if self.embedder is not None:
@@ -94,8 +100,11 @@ class BeliefBook:
             last_reviewed_at=now,
             updated_at=now,
         )
+        for name, value in extra.items():
+            setattr(belief, name, value)
         conf.apply_evidence(belief, evidence, self.config.surprise)
         belief.status = conf.next_status(belief, self.config)
+        belief.intensity = weight.intensity_at(belief, now, self.config.intensity)
         self.data.beliefs.save(belief)
         self._point(belief, "created")
         return belief, True
@@ -129,6 +138,62 @@ class BeliefBook:
         if belief is not None:
             self._outcome(belief.topic, hit=True)
         return belief
+
+    # --- the V4 attributes (ADR-039, section 3) ------------------------------------------------
+
+    def set_attributes(self, belief_id: str, proposal: dict[str, Any]) -> Belief | None:
+        """Apply what the model proposed (valence, category, depth, volatility). The values are
+        checked first and the whole proposal is refused if one is wrong (``V2DataError``)."""
+        belief = self.data.beliefs.get(belief_id)
+        if belief is None:
+            return None
+        for name, value in proposed(proposal, belief.about).items():
+            setattr(belief, name, value)
+        self._persist(belief)
+        return belief
+
+    def activate(self, belief_id: str) -> Belief | None:
+        """The conversation touched the belief: its activation rises and so does its intensity."""
+        belief = self.data.beliefs.get(belief_id)
+        if belief is None:
+            return None
+        now = self.clock()
+        belief.activation = weight.activated(belief, now, self.config.intensity)
+        belief.activated_at = now
+        self._persist(belief)
+        return belief
+
+    def set_signals(
+        self, belief_id: str, *, charge: float | None = None, centrality: float | None = None
+    ) -> Belief | None:
+        """The emotional charge linked to the belief and its centrality, both computed by code
+        elsewhere (0 to 1)."""
+        belief = self.data.beliefs.get(belief_id)
+        if belief is None:
+            return None
+        for name, value in (("charge", charge), ("centrality", centrality)):
+            if value is None:
+                continue
+            if not 0.0 <= value <= 1.0:
+                raise V2DataError(f"{name} fora de 0 a 1: {value!r}")
+            setattr(belief, name, float(value))
+        self._persist(belief)
+        return belief
+
+    def supersede(self, old_id: str, new_id: str) -> Belief | None:
+        """``new_id`` replaced ``old_id``: the old one is kept, retired and pointing at it."""
+        old = self.data.beliefs.get(old_id)
+        if old is None or self.data.beliefs.get(new_id) is None or old_id == new_id:
+            return None
+        old.superseded_by = new_id
+        old.status = "retired"
+        self._persist(old)
+        self._point(old, "superseded")
+        return old
+
+    def intensity_of(self, belief: Belief) -> float:
+        """How much the belief weighs today (the stored value is only the last snapshot)."""
+        return weight.intensity_at(belief, self.clock(), self.config.intensity)
 
     def note_hit(self, topic: str) -> None:
         """Count a hit for ``topic``: she proposed something and the user agreed."""
@@ -260,4 +325,5 @@ class BeliefBook:
 
     def _persist(self, belief: Belief) -> None:
         belief.updated_at = self.clock()
+        belief.intensity = weight.intensity_at(belief, belief.updated_at, self.config.intensity)
         self.data.beliefs.save(belief)

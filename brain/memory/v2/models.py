@@ -34,6 +34,12 @@ BELIEF_ABOUT = ("user", "decision", "self", "world")
 BELIEF_STATUSES = ("candidate", "active", "revised", "retired")
 BELIEF_ORIGINS = ("night", "conversation")
 USER_CONFIRMATIONS = ("confirmed", "denied")
+# The five steps of a belief's valence (ADR-039, section 3): against ... in favour. The model
+# proposes one of them; nothing in between is ever stored.
+VALENCES = (-1.0, -0.5, 0.0, 0.5, 1.0)
+# The rungs of the self-knowledge ladder (only for ``about == "self"``, ADR-039 section 7).
+DEPTHS = (1, 2, 3)
+MAX_CATEGORY_CHARS = 40
 EVIDENCE_KINDS = (
     "observation",
     "explicit",
@@ -235,6 +241,20 @@ class Belief:
     created_at: datetime = field(default_factory=utcnow)
     last_reviewed_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
+    # Memória V4 (ADR-039, section 3). Every field has a neutral default, so a document written
+    # before them loads unchanged.
+    category: str = ""  # one level of grouping per layer; empty until it is categorised
+    valence: float = 0.0  # one of VALENCES: against ... in favour
+    depth: int | None = None  # self only: 1 observation, 2 pattern, 3 identity
+    volatility: str | None = None  # world only: how fast what it says goes stale
+    superseded_by: str | None = None  # the id of the belief that replaced it
+    # The inputs of ``intensity`` (all computed by code, never written by the model) and the
+    # snapshot of the last computation. ``activated_at`` is when the conversation last touched it.
+    activation: float = 0.0
+    charge: float = 0.0  # the emotional charge linked to it
+    centrality: float = 0.0  # how much of the rest leans on it
+    intensity: float = 0.0
+    activated_at: datetime | None = None
 
     @property
     def n(self) -> float:
@@ -250,6 +270,22 @@ class Belief:
             _choice(self.user_confirmed, USER_CONFIRMATIONS, "user_confirmed")
         if min(self.alpha, self.beta, self.prior_alpha, self.prior_beta) <= 0:
             raise V2DataError("alpha, beta e os a priori precisam ser positivos")
+        if len(self.category) > MAX_CATEGORY_CHARS or self.category != self.category.strip():
+            raise V2DataError(f"category inválida: {self.category!r}")
+        if self.valence not in VALENCES:
+            raise V2DataError(f"valence inválida: {self.valence!r} (use {VALENCES})")
+        for name in ("activation", "charge", "centrality", "intensity"):
+            if not 0.0 <= getattr(self, name) <= 1.0:
+                raise V2DataError(f"{name} fora de 0 a 1: {getattr(self, name)!r}")
+        if self.depth is not None:
+            if self.about != "self":
+                raise V2DataError("depth só vale para crenças sobre ela mesma")
+            if self.depth not in DEPTHS:
+                raise V2DataError(f"depth inválida: {self.depth!r} (use {DEPTHS})")
+        if self.volatility is not None:
+            if self.about != "world":
+                raise V2DataError("volatility só vale para crenças sobre o mundo")
+            _choice(self.volatility, VOLATILITIES, "volatility")
 
     def to_doc(self) -> dict[str, Any]:
         self.validate()
@@ -273,6 +309,16 @@ class Belief:
             "created_at": self.created_at,
             "last_reviewed_at": self.last_reviewed_at,
             "updated_at": self.updated_at,
+            "category": self.category,
+            "valence": self.valence,
+            "depth": self.depth,
+            "volatility": self.volatility,
+            "superseded_by": self.superseded_by,
+            "activation": round(self.activation, 6),
+            "charge": round(self.charge, 6),
+            "centrality": round(self.centrality, 6),
+            "intensity": round(self.intensity, 6),
+            "activated_at": self.activated_at,
         }
 
     @classmethod
@@ -297,6 +343,18 @@ class Belief:
                 created_at=as_dt(doc["created_at"]),
                 last_reviewed_at=as_dt(doc.get("last_reviewed_at", doc["created_at"])),
                 updated_at=as_dt(doc.get("updated_at", doc["created_at"])),
+                category=str(doc.get("category") or ""),
+                valence=float(doc.get("valence", 0.0)),
+                depth=None if doc.get("depth") is None else int(doc["depth"]),
+                volatility=doc.get("volatility"),
+                superseded_by=doc.get("superseded_by"),
+                activation=float(doc.get("activation", 0.0)),
+                charge=float(doc.get("charge", 0.0)),
+                centrality=float(doc.get("centrality", 0.0)),
+                intensity=float(doc.get("intensity", 0.0)),
+                activated_at=None
+                if doc.get("activated_at") is None
+                else as_dt(doc["activated_at"]),
             )
             belief.validate()
         except (KeyError, TypeError, ValueError, AttributeError) as exc:

@@ -128,4 +128,4 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-035](decisions/ADR-035.md): Observabilidade V2: registro de atividade pesquisável e textos internacionalizáveis (Aceito) · `atividade`, `observabilidade`
 - [ADR-036](decisions/ADR-036.md): Título das conversas: a Juniper nomeia, o usuário renomeia, todos os clientes mostram (Aceito) · `titulos`
 - [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`
-- [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · —
+- [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · `configuracao`
