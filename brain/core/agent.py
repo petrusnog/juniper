@@ -22,7 +22,7 @@ from brain.core.dispatcher import Dispatcher, PendingBatch, tool_message
 from brain.core.leak import LeakGuard
 from brain.core.leak_audit import Block, build_record, detect, quarantined
 from brain.core.leak_report import REPORT_EXCHANGES, Exchange, exchanges_from_history
-from brain.core.session import Session, Turn
+from brain.core.session import Session, Turn, WebRead
 from brain.core.style import DashFilter
 from brain.core.title import draft_title, generate, is_thin
 from brain.eventlog import bind_session, event_log
@@ -52,6 +52,8 @@ NOTHING_PENDING_HINT = (
     "chame a ferramenta agora, citando os mesmos itens.]"
 )
 
+# The tools whose results the night reads as material for the world layer (ADR-039, section 8).
+WEB_READ_TOOLS = frozenset({"web_search", "web_fetch"})
 SINK_TIMEOUT = 1.0  # seconds the turn waits for the leak audit store (T-165)
 EMPTY_REPLY_MESSAGE = "Me perdi aqui e não consegui responder direito. Pode repetir?"
 LIMIT_MESSAGE = (
@@ -102,6 +104,7 @@ class Agent:
         self.channel_note: str | None = None
         self._executed_until: int | None = None
         self._used_tools = False
+        self._web_reads: list[WebRead] = []
         self._interrupted = False  # the user cut the turn in progress (voice barge-in, cancel)
         self._checkpoint = 0  # where the turn in progress starts in the history (its user message)
         self._current: str | None = None  # the user message of the turn in progress
@@ -166,6 +169,7 @@ class Agent:
         self._current = user_input
         self._executed_until = None
         self._used_tools = False
+        self._web_reads = []
         self._interrupted = False
         self._leaked = False
         self._streaming, self._streaming_raw = [], []
@@ -239,6 +243,7 @@ class Agent:
                 index=index,
                 used_tools=self._used_tools,
                 leaked=self._leaked,
+                consultations=tuple(self._web_reads),
             )
         )
 
@@ -425,6 +430,7 @@ class Agent:
             with self._stages.stage("tools"):
                 results = await self._dispatcher.dispatch_many(message.tool_calls, consent)
             consent = None
+            self._note_web_reads(message.tool_calls, results)
             for result in results:
                 session.add(result)
 
@@ -432,6 +438,17 @@ class Agent:
         if on_token is not None:
             await _emit(on_token, LIMIT_MESSAGE)
         return LIMIT_MESSAGE
+
+    def _note_web_reads(self, calls: Any, results: Any) -> None:
+        """Keep what ``web_search`` and ``web_fetch`` returned this turn (for the dream's world)."""
+        by_id = {c.id: c for c in calls}
+        for result in results:
+            call = by_id.get(result.tool_call_id or "")
+            text = result.content or ""
+            if call is None or call.name not in WEB_READ_TOOLS or text.startswith("ERRO:"):
+                continue
+            target = str(call.arguments.get("query") or call.arguments.get("url") or "")
+            self._web_reads.append(WebRead(call.name, target, text))
 
     def _rebase_turn_start(self) -> None:
         """Find this turn again in the history after ``scrub`` and ``compact`` shortened it.

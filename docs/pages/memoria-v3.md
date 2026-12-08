@@ -3,7 +3,7 @@ title: Memória V3
 group: Documentação Técnica
 section: Memória
 order: 14
-description: A Juniper com vontade própria e vida interior: fala livre e ação protegida, humor que se sente na fala, personalidade e crenças que evoluem, conhecimento só da memória com a web ensinando, e o sonho como ponto de maior evolução.
+description: Vontade própria e vida interior: fala livre e ação protegida, humor, personalidade e crenças que evoluem, conhecimento pela web e o sonho.
 status: pronta
 tags: memória v3 livre arbítrio humor pad big five personalidade crenças conhecimento web sonho voz mood search adr-029 adr-030 adr-031
 ---
@@ -39,6 +39,7 @@ tags: memória v3 livre arbítrio humor pad big five personalidade crenças conh
 
 ## Para saber mais {#para-saber-mais}
 
+- [Memória V4](memoria-v4.md) (Documentação Técnica): O mapa da V4, a migração dos dados antigos e o que foi verificado.
 - [Memória V2](memoria-v2.md) (Documentação Técnica): As camadas de dados, os comandos e o algoritmo de sonho, onde cada parte da V3 está detalhada.
 - [Configuração](configuracao.md) (Documentação Técnica): Todas as opções, incluindo `web.*` e as novas de `memory.v2.*`.
 - [Dashboard](dashboard.md) (Documentação Técnica): A página Evolução e as demais.

@@ -55,8 +55,9 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [Memória](pages/memoria.md): Visão geral das duas camadas de memória, como elas se encaixam e como validar tudo na sua máquina.
 - [Memória de sessão](pages/memoria-sessao.md): A conversa atual, o orçamento de tokens, retomar com --resume e onde as conversas ficam (arquivos ou MongoDB).
 - [Memória de longo prazo](pages/memoria-longo-prazo.md): Embeddings locais, VectorStore, extração em segundo plano, recuperação (RAG), perfil do usuário e as tools de memória.
-- [Memória V2](pages/memoria-v2.md): A Juniper além dos fatos: crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o…
-- [Memória V3](pages/memoria-v3.md): A Juniper com vontade própria e vida interior: fala livre e ação protegida, humor que se sente na fala, personalidade e crenças…
+- [Memória V2](pages/memoria-v2.md): Crenças com confiança calculada por evidência, sentimentos e personalidade viva, em camadas, com o algoritmo de sonho.
+- [Memória V3](pages/memoria-v3.md): Vontade própria e vida interior: fala livre e ação protegida, humor, personalidade e crenças que evoluem, conhecimento pela web e…
+- [Memória V4](pages/memoria-v4.md): Mapa da V4 e como migrar os dados antigos com v4-migrate.
 ### Núcleo
 
 - [Agente](pages/agente.md): O loop que decide, chama tools e reavalia: Agent, Dispatcher, Session e a confirmação na conversa.
@@ -128,4 +129,4 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-035](decisions/ADR-035.md): Observabilidade V2: registro de atividade pesquisável e textos internacionalizáveis (Aceito) · `atividade`, `observabilidade`
 - [ADR-036](decisions/ADR-036.md): Título das conversas: a Juniper nomeia, o usuário renomeia, todos os clientes mostram (Aceito) · `titulos`
 - [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`
-- [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · `configuracao`
+- [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · `configuracao`, `dashboard`, `memoria-v4`

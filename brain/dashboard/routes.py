@@ -24,6 +24,7 @@ from brain.dashboard.xlsx import MIME as XLSX_MIME
 from brain.dashboard.xlsx import build_xlsx
 from brain.memory.activity import MAX_OFFSET
 from brain.memory.retrieval import estimate_tokens
+from brain.memory.v2 import evolution
 from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.confidence import distinct_sources
@@ -267,6 +268,14 @@ def build_api(sources: Sources) -> Api:
             "status": b.status,
             "confidence": round(book.confidence_of(b), 3),
             "words": book.words(b),
+            # the certainty the bar draws and the words say come from the same number
+            "certainty": {"fraction": round(book.confidence_of(b), 3), "label": book.words(b)},
+            "category": b.category,
+            "valence": b.valence,
+            "intensity": round(book.intensity_of(b), 3),
+            "depth": b.depth,
+            "volatility": b.volatility,
+            "superseded_by": b.superseded_by,
             "n": round(b.n, 2),
             "sources": distinct_sources(b.evidence_for),
             "evidence_for": len(b.evidence_for),
@@ -487,6 +496,36 @@ def build_api(sources: Sources) -> Api:
             }
 
         return await _blocking(read)
+
+    # --- Memória V4 (ADR-039, section 12) ------------------------------------------------------
+
+    async def evo_categories(query: Query) -> Any:
+        store = need_v2()
+        return await _blocking(
+            lambda: evolution.categories_overview(
+                store, BeliefBook(store, sources.embedder, settings.memory.v2.beliefs)
+            )
+        )
+
+    async def evo_portraits(query: Query) -> Any:
+        store = need_v2()
+        layer = first(query, "layer") or "user"
+        if layer not in ("user", "self"):
+            raise ApiError(400, "camada inválida (user ou self)")
+        return await _blocking(lambda: {"layer": layer, "items": evolution.portraits(store, layer)})
+
+    async def evo_ladder(query: Query) -> Any:
+        store = need_v2()
+        return await _blocking(
+            lambda: evolution.ladder(
+                store, BeliefBook(store, sources.embedder, settings.memory.v2.beliefs)
+            )
+        )
+
+    async def evo_week(query: Query) -> Any:
+        store = need_v2()
+        days = number(query, "days", evolution.WEEK_DAYS, 1, 90)
+        return await _blocking(lambda: evolution.week(store, datetime.now(UTC), days))
 
     async def concerns(query: Query) -> Any:
         store = need_v2()
@@ -839,6 +878,10 @@ def build_api(sources: Sources) -> Api:
         "/persona": persona,
         "/voice": voice,
         "/evolution/why": why,
+        "/evolution/categories": evo_categories,
+        "/evolution/portraits": evo_portraits,
+        "/evolution/ladder": evo_ladder,
+        "/evolution/week": evo_week,
         "/concerns": concerns,
         "/core": core,
         "/dreams": dreams,

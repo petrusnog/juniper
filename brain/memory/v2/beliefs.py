@@ -18,7 +18,15 @@ from brain.memory.embeddings import EmbeddingProvider
 from brain.memory.v2 import confidence as conf
 from brain.memory.v2 import intensity as weight
 from brain.memory.v2.attributes import proposed
-from brain.memory.v2.models import Belief, BeliefPoint, Calibration, Evidence, V2DataError, utcnow
+from brain.memory.v2.models import (
+    Belief,
+    BeliefPoint,
+    Calibration,
+    Evidence,
+    V2DataError,
+    layer_of,
+    utcnow,
+)
 from brain.memory.v2.semantic import Hit, semantic_search
 from brain.memory.v2.store import V2Data
 
@@ -180,16 +188,69 @@ class BeliefBook:
         self._persist(belief)
         return belief
 
-    def supersede(self, old_id: str, new_id: str) -> Belief | None:
-        """``new_id`` replaced ``old_id``: the old one is kept, retired and pointing at it."""
+    def supersede(self, old_id: str, new_id: str, reason: str = "") -> Belief | None:
+        """``new_id`` replaced ``old_id``: the old one is kept, retired and pointing at it, with
+        when and why (the history shows when the picture changed)."""
         old = self.data.beliefs.get(old_id)
         if old is None or self.data.beliefs.get(new_id) is None or old_id == new_id:
             return None
         old.superseded_by = new_id
+        old.superseded_at = self.clock()
+        old.superseded_reason = " ".join(reason.split())[:300]
         old.status = "retired"
         self._persist(old)
-        self._point(old, "superseded")
+        self._point(old, f"superseded:{new_id}")
         return old
+
+    def challenge(self, old_id: str, new_id: str, evidence: list[Evidence]) -> bool:
+        """A new belief contradicts a well held one: the old loses certainty (the evidence goes
+        against it) and the new one is put on trial to replace it (``replaces``). The old is only
+        retired by ``settle_supersessions`` once the new one is firm."""
+        old = self.data.beliefs.get(old_id)
+        new = self.data.beliefs.get(new_id)
+        if old is None or new is None or old.status not in HELD or old_id == new_id:
+            return False
+        if layer_of(old.about) != layer_of(new.about):
+            return False
+        for item in evidence:
+            self.add_evidence(old_id, item)
+        new.replaces = old_id
+        self._persist(new)
+        return True
+
+    def settle_supersessions(self) -> list[tuple[str, str]]:
+        """The nightly step: a trial ends when the new belief is held (the old one is superseded)
+        or when it is retired or the old one is gone (the trial is dropped)."""
+        done: list[tuple[str, str]] = []
+        for new in self.data.beliefs.list():
+            if new.replaces is None:
+                continue
+            old_id, new.replaces = new.replaces, None
+            old = self.data.beliefs.get(old_id)
+            if new.status in HELD and old is not None and old.status != "retired":
+                self._persist(new)
+                why = (
+                    f"a nova crença se firmou ({len(new.evidence_for)} evidência(s)) enquanto "
+                    f"a antiga perdia certeza ({len(old.evidence_against)} contra)"
+                )
+                if self.supersede(old_id, new.id, why) is not None:
+                    done.append((old_id, new.id))
+            elif new.status == "candidate":
+                new.replaces = old_id  # still on trial
+                continue
+            else:
+                self._persist(new)
+        return done
+
+    def expire(self, belief_id: str) -> Belief | None:
+        """What went stale (a piece of news nobody renewed) leaves, with a point in its curve."""
+        belief = self.data.beliefs.get(belief_id)
+        if belief is None:
+            return None
+        belief.status = "retired"
+        self._persist(belief)
+        self._point(belief, "expired")
+        return belief
 
     def intensity_of(self, belief: Belief) -> float:
         """How much the belief weighs today (the stored value is only the last snapshot)."""

@@ -110,7 +110,8 @@ def new(statement: str = STATEMENT, evidence: list[str] | None = None, **kw: Any
     return {
         "action": "new",
         "statement": statement,
-        "topic": "cobrança",
+        "category": "cobrança",
+        "category_definition": "Como ele se cobra quando erra",
         "about": "user",
         "evidence": ["S1:t4"] if evidence is None else evidence,
         **kw,

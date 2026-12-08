@@ -124,7 +124,8 @@ ul.plain .kind { min-width: 7ch; font-weight: 700; }
 }
 .badge.live { background: rgb(52 226 226 / 12%); color: var(--cyan); border-color: rgb(52 226 226 / 40%); }
 .badge.warn { background: rgb(252 233 79 / 12%); color: var(--amber); border-color: rgb(252 233 79 / 40%); }
-.bar { position: relative; flex: 1 1 60px; min-width: 40px; height: 8px; border-radius: 1px; background: #0c2412; overflow: hidden; border: 1px solid var(--line); }
+.bar { display: block; position: relative; flex: 1 1 60px; min-width: 40px; height: 8px; border-radius: 1px; background: #0c2412; overflow: hidden; border: 1px solid var(--line); }
+.certainty { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .bar .fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--accent); }
 .bar .fill.pos { background: var(--pos); }
 .bar .fill.neg { background: var(--neg); }

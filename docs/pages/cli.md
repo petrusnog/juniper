@@ -132,7 +132,10 @@ juniper memory reindex [--force]
 juniper memory beliefs [--all] [--min-confidence X]   # Memória V2
 juniper memory beliefs show <id>
 juniper memory beliefs forget <id> [--yes]
+juniper memory categories [--camada user|self|world]   # categorias por camada (Memória V4)
+juniper memory portrait [user|self] [--historico]       # o retrato atual ou todas as versões
 juniper memory affect [show <id>|clear]        # sentimentos; show rastreia a origem
+juniper memory v4-migrate [--apply] [--drop-study]  # migra para a V4 (sem --apply só planeja)
 juniper memory study-export [-o arquivo]       # temas e notas de estudo antigos em JSON (só leitura)
 juniper memory journal [--days N]
 juniper memory dream [--dry-run]
@@ -175,6 +178,7 @@ Cobrem: versão, mensagem única com streaming, colchetes literais, REPL até `/
 
 ## Para saber mais {#para-saber-mais}
 
+- [Memória V4](memoria-v4.md) (Documentação Técnica): O mapa da V4, a migração dos dados antigos e o que foi verificado.
 - [Título das conversas](titulos.md) (Documentação Técnica): Como cada conversa ganha um título, onde ele aparece em cada cliente e os comandos /conversas, /renomear e /retomar.
 - [Registro de atividade e Auditoria](atividade.md) (Documentação Técnica): O que a Juniper fez, em frases pesquisáveis, e o `juniper atividade`.
 - [Primeiros passos](primeiros-passos.md) (Ambiente Local): Tutorial completo do ambiente de desenvolvimento, do clone até a Juniper respondendo no terminal, no Telegram e no Android, com o código atualizando em tempo real.

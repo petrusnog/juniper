@@ -24,7 +24,9 @@ from brain.memory.v2.models import (
     BELIEF_HISTORY,
     BELIEFS,
     CALIBRATION,
+    CATEGORIES,
     CONCERNS,
+    CONSULTATIONS,
     DREAM_RUNS,
     DREAM_WATERMARKS,
     INTERESTS,
@@ -32,18 +34,22 @@ from brain.memory.v2.models import (
     PERSONA_HISTORY,
     PERSONA_ID,
     PERSONA_STATE,
+    PORTRAITS,
     STUDY_NOTES,
     TRANSCRIPT_TURNS,
     Affect,
     Belief,
     BeliefPoint,
     Calibration,
+    Category,
     Concern,
+    Consultation,
     DreamRun,
     Interest,
     JournalEntry,
     PersonaState,
     PersonaVersion,
+    Portrait,
     StudyNote,
     TranscriptTurn,
     V2DataError,
@@ -58,6 +64,9 @@ T = TypeVar("T")
 
 # Indexes per collection (only MongoDB needs them).
 INDEXES: dict[str, list[list[tuple[str, int]]]] = {
+    CATEGORIES: [[("layer", 1)]],
+    PORTRAITS: [[("layer", 1), ("version", -1)]],
+    CONSULTATIONS: [[("session_id", 1), ("turn", 1)], [("at", -1)]],
     BELIEFS: [[("status", 1), ("about", 1)], [("last_reviewed_at", -1)], [("topic", 1)]],
     INTERESTS: [[("topic", 1)], [("intensity", -1)]],
     STUDY_NOTES: [[("interest_id", 1), ("created_at", 1)]],
@@ -396,6 +405,9 @@ class V2Data:
     watermarks: Repo[Watermark]
     transcripts: Repo[TranscriptTurn]
     calibration: Repo[Calibration]
+    categories: Repo[Category]
+    portraits: Repo[Portrait]
+    consultations: Repo[Consultation]
     belief_history: Repo[BeliefPoint]
     persona: PersonaRepo
 
@@ -415,6 +427,9 @@ class V2Data:
                 docs, TRANSCRIPT_TURNS, TranscriptTurn.to_doc, TranscriptTurn.from_doc
             ),
             calibration=Repo(docs, CALIBRATION, Calibration.to_doc, Calibration.from_doc),
+            categories=Repo(docs, CATEGORIES, Category.to_doc, Category.from_doc),
+            portraits=Repo(docs, PORTRAITS, Portrait.to_doc, Portrait.from_doc),
+            consultations=Repo(docs, CONSULTATIONS, Consultation.to_doc, Consultation.from_doc),
             belief_history=Repo(docs, BELIEF_HISTORY, BeliefPoint.to_doc, BeliefPoint.from_doc),
             persona=PersonaRepo(docs),
         )

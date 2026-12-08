@@ -625,6 +625,95 @@ class V2IntensitySettings(BaseModel):
         return self
 
 
+class V2CategorySettings(BaseModel):
+    """As categorias das crenças: um nível por camada, sem explosão (ADR-039, seção 4). Pontos de
+    partida a calibrar."""
+
+    # Teto de categorias por camada.
+    cap_user: int = Field(default=12, ge=1, le=100)
+    cap_self: int = Field(default=8, ge=1, le=100)
+    cap_world: int = Field(default=15, ge=1, le=100)
+    # No máximo isto de categorias novas por noite, por camada.
+    max_new_per_night: int = Field(default=1, ge=0, le=10)
+    # A categoria nova nasce provisória: sem `provisional_min` crenças vivas neste prazo, é fundida.
+    provisional_days: int = Field(default=14, ge=1, le=365)
+    provisional_min: int = Field(default=3, ge=1, le=50)
+    # Quantas categorias próximas o código oferece ao modelo, além da lista de nomes.
+    neighbors: int = Field(default=5, ge=1, le=20)
+    # Uma categoria nova precisa ficar abaixo desta similaridade de todas as existentes.
+    new_similarity: float = Field(default=0.8, ge=0.0, le=1.0)
+    # Categorias com centroides mais parecidos que isto são fundidas no sonho.
+    merge_similarity: float = Field(default=0.92, ge=0.0, le=1.0)
+    # Acima disto de crenças vivas, a categoria é sinalizada como grande demais.
+    large: int = Field(default=25, ge=3, le=1000)
+    # Tamanho máximo da definição de uma linha.
+    definition_chars: int = Field(default=120, ge=20, le=400)
+
+    def cap(self, layer: str) -> int:
+        return {"user": self.cap_user, "self": self.cap_self, "world": self.cap_world}[layer]
+
+
+class V2PortraitSettings(BaseModel):
+    """Os retratos: a imagem que ela tem do Petrus e de si, versionados (ADR-039, seção 6)."""
+
+    enabled: bool = True
+    # O retrato só é regenerado quando tantas crenças entraram, saíram ou foram superadas desde
+    # a versão anterior (sem isso não há chamada ao modelo nem versão nova).
+    min_changes: int = Field(default=2, ge=1, le=50)
+    # O primeiro retrato espera ao menos tantas crenças mantidas.
+    min_beliefs: int = Field(default=3, ge=1, le=50)
+    # Quantas crenças (as de maior peso) o modelo lê para escrever o retrato.
+    max_beliefs: int = Field(default=20, ge=3, le=100)
+    # Tamanho de cada retrato, em palavras.
+    words_user: int = Field(default=150, ge=30, le=600)
+    words_self: int = Field(default=100, ge=30, le=600)
+
+    def words(self, layer: str) -> int:
+        return self.words_self if layer == "self" else self.words_user
+
+
+class V2LadderSettings(BaseModel):
+    """A escada do senso de si: os portões em código (ADR-039, seção 7). A calibrar."""
+
+    # Nível 2 (padrão ou valor): observações em turnos e em dias distintos.
+    level2_observations: int = Field(default=3, ge=1, le=50)
+    level2_days: int = Field(default=3, ge=1, le=60)
+    # Nível 3 (identidade ou tensão): crenças de nível 2 que ele cita e a cadência.
+    level3_min_level2: int = Field(default=2, ge=1, le=20)
+    level3_every_days: int = Field(default=7, ge=1, le=90)
+    # Teto de crenças novas sobre ela por noite (todos os níveis).
+    max_new_per_night: int = Field(default=5, ge=0, le=50)
+
+
+class V2WorldSettings(BaseModel):
+    """As crenças sobre o mundo: o novo estudo, só pelo sonho (ADR-039, seção 8). A calibrar."""
+
+    # A certeza de uma crença que envelhece depressa decai com meia-vida própria (`volatility`).
+    half_life_noticia_days: float = Field(default=3.0, ge=0.1, le=365.0)
+    half_life_atual_days: float = Field(default=20.0, ge=0.1, le=3650.0)
+    # Sem evidência nova por tantos dias, a crença vencida sai (a estável não vence).
+    expire_noticia_days: int = Field(default=3, ge=1, le=365)
+    expire_atual_days: int = Field(default=45, ge=1, le=3650)
+    # Quantas consultas do dia entram na chamada (as mais recentes) e o tamanho de cada uma.
+    max_reads: int = Field(default=10, ge=0, le=50)
+    read_chars: int = Field(default=1500, ge=200, le=6000)
+    # Teto de crenças novas sobre o mundo por noite.
+    max_new_per_night: int = Field(default=5, ge=0, le=50)
+    # Pouca certeza e muita intensidade: uma pergunta em aberto dela.
+    open_confidence_below: float = Field(default=0.55, ge=0.0, le=1.0)
+    open_intensity_above: float = Field(default=0.5, ge=0.0, le=1.0)
+
+    def half_life_for(self, volatility: str | None) -> float | None:
+        return {"noticia": self.half_life_noticia_days, "atual": self.half_life_atual_days}.get(
+            volatility or ""
+        )
+
+    def expire_after(self, volatility: str | None) -> int | None:
+        return {"noticia": self.expire_noticia_days, "atual": self.expire_atual_days}.get(
+            volatility or ""
+        )
+
+
 class V2BeliefSettings(BaseModel):
     """Crenças: como a confiança se forma e decai (ADR-017, seção 5.1). Pontos de partida."""
 
@@ -639,6 +728,12 @@ class V2BeliefSettings(BaseModel):
     surprise: float = Field(default=1.0, ge=0.0, le=3.0)
     # A intensidade das crenças (ADR-039).
     intensity: V2IntensitySettings = Field(default_factory=V2IntensitySettings)
+    # O mundo (ADR-039).
+    world: V2WorldSettings = Field(default_factory=V2WorldSettings)
+    # A escada do senso de si (ADR-039).
+    ladder: V2LadderSettings = Field(default_factory=V2LadderSettings)
+    # As categorias (ADR-039).
+    categories: V2CategorySettings = Field(default_factory=V2CategorySettings)
 
 
 class ConcernDefault(BaseModel):
@@ -784,7 +879,7 @@ class V2OpinionSettings(BaseModel):
 
     # Quantas das crenças mais firmes (faixa "tenho bastante certeza", portanto de 3 fontes ou mais)
     # entram em toda conversa, além das que tocam o assunto. 0 desliga.
-    always_on: int = Field(default=2, ge=0, le=5)
+    always_on: int = Field(default=0, ge=0, le=5)
 
 
 class V2RefineSettings(BaseModel):
@@ -805,7 +900,7 @@ class MemoryV2Settings(BaseModel):
     # Liga a V2 inteira. Exige `memory.session.store: mongo`. Desligada, nada muda em relação à v1.
     enabled: bool = False
     # Teto (estimado) do bloco da V2 no prompt da conversa.
-    max_tokens: int = Field(default=600, ge=100, le=8000)
+    max_tokens: int = Field(default=900, ge=100, le=8000)
     night: V2NightSettings = Field(default_factory=V2NightSettings)
     beliefs: V2BeliefSettings = Field(default_factory=V2BeliefSettings)
     opinions: V2OpinionSettings = Field(default_factory=V2OpinionSettings)
@@ -813,6 +908,7 @@ class MemoryV2Settings(BaseModel):
     concerns: V2ConcernSettings = Field(default_factory=V2ConcernSettings)
     affect: V2AffectSettings = Field(default_factory=V2AffectSettings)
     persona: V2PersonaSettings = Field(default_factory=V2PersonaSettings)
+    portrait: V2PortraitSettings = Field(default_factory=V2PortraitSettings)
 
 
 class MemorySettings(BaseModel):

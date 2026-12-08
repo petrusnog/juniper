@@ -26,6 +26,9 @@ DREAM_WATERMARKS = "dream_watermarks"
 TRANSCRIPT_TURNS = "transcript_turns"
 CALIBRATION = "calibration"
 BELIEF_HISTORY = "belief_history"
+CATEGORIES = "categories"
+PORTRAITS = "portraits"
+CONSULTATIONS = "consultations"
 PERSONA_ID = "current"
 
 # What a belief is about (ADR-030, section 8): the user, one of his decisions, herself, the world.
@@ -248,6 +251,11 @@ class Belief:
     depth: int | None = None  # self only: 1 observation, 2 pattern, 3 identity
     volatility: str | None = None  # world only: how fast what it says goes stale
     superseded_by: str | None = None  # the id of the belief that replaced it
+    superseded_at: datetime | None = None  # when it was replaced
+    superseded_reason: str = ""  # why, in a line written by the code
+    # a new belief on trial to replace this one: the id of the old one (a pending link)
+    replaces: str | None = None
+    tensions: list[str] = field(default_factory=list)  # ids of beliefs of hers that oppose it
     # The inputs of ``intensity`` (all computed by code, never written by the model) and the
     # snapshot of the last computation. ``activated_at`` is when the conversation last touched it.
     activation: float = 0.0
@@ -314,6 +322,10 @@ class Belief:
             "depth": self.depth,
             "volatility": self.volatility,
             "superseded_by": self.superseded_by,
+            "superseded_at": self.superseded_at,
+            "superseded_reason": self.superseded_reason,
+            "replaces": self.replaces,
+            "tensions": list(self.tensions),
             "activation": round(self.activation, 6),
             "charge": round(self.charge, 6),
             "centrality": round(self.centrality, 6),
@@ -348,6 +360,10 @@ class Belief:
                 depth=None if doc.get("depth") is None else int(doc["depth"]),
                 volatility=doc.get("volatility"),
                 superseded_by=doc.get("superseded_by"),
+                superseded_at=_opt_dt(doc.get("superseded_at")),
+                superseded_reason=str(doc.get("superseded_reason") or ""),
+                replaces=doc.get("replaces"),
+                tensions=[str(x) for x in doc.get("tensions") or []],
                 activation=float(doc.get("activation", 0.0)),
                 charge=float(doc.get("charge", 0.0)),
                 centrality=float(doc.get("centrality", 0.0)),
@@ -875,6 +891,173 @@ class Calibration:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise V2DataError(f"calibração corrompida: {exc}") from exc
+
+
+# --- categories (ADR-039, section 4) -----------------------------------------------------------
+
+LAYERS = ("user", "self", "world")
+
+
+def layer_of(about: str) -> str:
+    """The layer a belief belongs to: his decisions are part of the ``user`` layer."""
+    return "user" if about == "decision" else about
+
+
+@dataclass
+class Category:
+    """One category of one layer: a name, a one-line definition and the centroid of its members."""
+
+    layer: str
+    name: str
+    definition: str = ""
+    centroid: list[float] = field(default_factory=list)
+    centroid_n: int = 0  # how many embeddings the running mean has seen
+    embedding_model: str = ""
+    provisional: bool = True
+    created_at: datetime = field(default_factory=utcnow)
+    updated_at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.layer}:{self.name}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _choice(self.layer, LAYERS, "layer")
+        _text(self.name, "name")
+        if len(self.name) > MAX_CATEGORY_CHARS:
+            raise V2DataError(f"categoria longa demais (máximo {MAX_CATEGORY_CHARS})")
+        return {
+            "_id": self.id,
+            "layer": self.layer,
+            "name": self.name,
+            "definition": self.definition,
+            "centroid": list(self.centroid),
+            "centroid_n": self.centroid_n,
+            "embedding_model": self.embedding_model,
+            "provisional": self.provisional,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Category:
+        try:
+            return cls(
+                layer=_choice(doc["layer"], LAYERS, "layer"),
+                name=_text(doc["name"], "name"),
+                definition=str(doc.get("definition", "")),
+                centroid=[float(x) for x in doc.get("centroid") or []],
+                centroid_n=int(doc.get("centroid_n", 0)),
+                embedding_model=str(doc.get("embedding_model", "")),
+                provisional=bool(doc.get("provisional", True)),
+                created_at=as_dt(doc.get("created_at", utcnow())),
+                updated_at=as_dt(doc.get("updated_at", utcnow())),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"categoria corrompida: {exc}") from exc
+
+
+# --- portraits (ADR-039, section 6) -------------------------------------------------------------
+
+
+@dataclass
+class Portrait:
+    """One version of the picture she has of a layer (``user`` or ``self``), with what changed."""
+
+    layer: str
+    version: int
+    text: str
+    changed: str = ""  # what moved since the previous version, in a line
+    basis: list[str] = field(default_factory=list)  # the ids of the beliefs it was written from
+    at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.layer}:v{self.version:06d}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _choice(self.layer, ("user", "self"), "layer")
+        _text(self.text, "text")
+        if self.version < 1:
+            raise V2DataError("a versão do retrato começa em 1")
+        return {
+            "_id": self.id,
+            "layer": self.layer,
+            "version": self.version,
+            "text": self.text,
+            "changed": self.changed,
+            "basis": list(self.basis),
+            "at": self.at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Portrait:
+        try:
+            return cls(
+                layer=_choice(doc["layer"], ("user", "self"), "layer"),
+                version=int(doc["version"]),
+                text=_text(doc["text"], "text"),
+                changed=str(doc.get("changed", "")),
+                basis=[str(x) for x in doc.get("basis") or []],
+                at=as_dt(doc["at"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"retrato corrompido: {exc}") from exc
+
+
+# --- web consultations (ADR-039, section 8) ------------------------------------------------------
+
+MAX_CONSULTATION_CHARS = 1500
+
+
+@dataclass
+class Consultation:
+    """What a ``web_search`` or ``web_fetch`` returned in a turn, cut short. Third-party text:
+    the dream reads it only as data, to build beliefs about the world."""
+
+    session_id: str
+    turn: int
+    seq: int  # the order of the read inside the turn
+    tool: str
+    target: str  # the query, or the URL
+    domains: list[str] = field(default_factory=list)  # the sites it came from
+    text: str = ""
+    at: datetime = field(default_factory=utcnow)
+
+    @property
+    def id(self) -> str:
+        return f"{self.session_id}:{self.turn:06d}:{self.seq}"
+
+    def to_doc(self) -> dict[str, Any]:
+        _text(self.session_id, "session_id")
+        _text(self.tool, "tool")
+        return {
+            "_id": self.id,
+            "session_id": self.session_id,
+            "turn": self.turn,
+            "seq": self.seq,
+            "tool": self.tool,
+            "target": self.target,
+            "domains": list(self.domains),
+            "text": self.text[:MAX_CONSULTATION_CHARS],
+            "at": self.at,
+        }
+
+    @classmethod
+    def from_doc(cls, doc: Mapping[str, Any]) -> Consultation:
+        try:
+            return cls(
+                session_id=_text(doc["session_id"], "session_id"),
+                turn=int(doc["turn"]),
+                seq=int(doc.get("seq", 0)),
+                tool=_text(doc["tool"], "tool"),
+                target=str(doc.get("target", "")),
+                domains=[str(x) for x in doc.get("domains") or []],
+                text=str(doc.get("text", "")),
+                at=as_dt(doc["at"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise V2DataError(f"consulta corrompida: {exc}") from exc
 
 
 # --- the night --------------------------------------------------------------------------------
