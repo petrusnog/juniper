@@ -112,6 +112,7 @@ class PersonaPhase:
             summary,
             changed=len(report.changed) + report.matured,
             notes=notes[:MAX_NOTES],
+            rejected=rejections,
         )
 
     def _warn_drift(self, ctx: PhaseContext, book: PersonaBook) -> float | None:

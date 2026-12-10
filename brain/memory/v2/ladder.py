@@ -229,6 +229,7 @@ class SelfLadderPhase:
             summary,
             tally.created + tally.reinforced,
             notes=tally.notes[:MAX_NOTES],
+            rejected=tally.rejections,
         )
 
     # --- the weekly level 3 -------------------------------------------------------------------

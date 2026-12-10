@@ -203,6 +203,9 @@ async def test_level_2_without_three_distinct_days_is_refused() -> None:
     llm = Reflector({"proposals": [level(2, supports=[support])]})
     result = await SelfLadderPhase().run(ctx_for(llm, data=data))
     assert [b.depth for b in data.beliefs.list()] == [1] and "nivel2_sem_dias" in result.summary
+    assert [r["why"] for r in result.to_doc()["refused"]] == [
+        "nivel2_sem_dias"
+    ]  # the journal (T-246)
 
 
 async def test_level_2_with_three_days_of_evidence_is_born() -> None:
