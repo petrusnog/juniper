@@ -179,6 +179,11 @@ coleta  →  NREM (observar, refletir, sentir)
 | **Orçamento** | `memory.v2.night.max_tokens` e `max_minutes`. Estourou, a fase termina com o estado `budget` e o resto fica para a noite seguinte. |
 | **Dois modelos** | O barato (o do chat) para a observação; `llm.reflection` (provider e modelo) para refletir, e sem ele usa o do chat. Um modelo de raciocínio pode devolver o "pensamento" antes da resposta: ele é removido antes de qualquer JSON ser lido. |
 | **Registro** | Cada execução grava um `dream_run` (fases, tokens, erros), uma entrada no **diário** (`journal`) e um evento `dream` no [log técnico](observabilidade.md#log-tecnico). |
+| **Diário exato** | Cada fase guarda também o que gravou e o que recusou (ids e códigos, nunca texto): veja [Diário exato do sonho](#diario-exato). |
+
+### Diário exato do sonho {#diario-exato kind=classe file=brain/memory/v2/changelog.py}
+
+Cada fase do `dream_run` guarda também **o que gravou**: `changes` (uma entrada por documento: `kind`, `id`, `op` = `created`, `updated` ou `deleted`, e uma `hint` curta para o que não tem texto, como o nome de um sentimento ou a versão da personalidade) e `refused` (cada proposta recusada, com o código e a linha que o guarda escreveu). **Só ids e códigos, nunca o texto** de uma memória ou crença: o texto é lido do id quando o sonho é mostrado, e do que foi apagado só resta o id e a dica. O registro é feito por um *wrapper* do `DocStore` por onde todas as fases gravam (sobre o *overlay*, no ensaio, então o `dry-run` também devolve o que gravaria); as fases da memória de longo prazo (`observe`, `refine`, `rem`) anotam as suas. Uma crença só *atualizada* não entra (o decaimento diário toca todas): a mudança dela está nos pontos da curva (`belief_point`). Os dados de coleções de controle (execuções, marcas d'água, transcrição, diário) não contam. Há teto por fase (400 mudanças, 50 recusas) e o total continua verdadeiro (`changes_total`, `refused_total`). Sonhos antigos não têm o campo e seguem abrindo.
 
 ### Sonho V2: as fases do sono {#sonho-v2}
 

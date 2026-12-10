@@ -387,12 +387,17 @@ async def test_proposals_that_break_the_rules_are_refused_with_the_right_reason(
 
     assert ctx.data.beliefs.count() == 0, result.summary
     assert f"{code}×1" in result.summary and "1 recusada(s)" in result.summary
+    # the exact journal (T-246) keeps the refusal as a code, and nothing of the proposal's text
+    assert [r.code for r in result.rejected] == [code]
+    assert [r["why"] for r in result.to_doc()["refused"]] == [code]
+    assert "depressão" not in str(result.to_doc()) and "Júlia" not in str(result.to_doc())
 
 
 async def test_refusals_are_logged_as_reasons_only() -> None:
     secret = "sk-live-abcdef1234567890abcd"
     ctx = ctx_for(Reflector({"proposals": [new(f"Acho que o Petrus guarda {secret} aí.")]}), DAY)
-    await reflect(ctx)
+    result = await reflect(ctx)
+    assert secret not in str(result.to_doc())  # nor in the journal the run keeps
     raw = "".join(p.read_text() for p in event_log.directory.glob("*.jsonl"))
     assert "dream_rejections" in raw and "segredo" in raw and secret not in raw
 

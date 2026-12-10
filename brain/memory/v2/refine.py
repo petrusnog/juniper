@@ -70,6 +70,7 @@ class _Tally:
     rejections: list[Rejection] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     error: str | None = None
+    swapped: list[tuple[str, str]] = field(default_factory=list)  # (refined id, raw id)
 
     def reject(self, code: str, reason: str) -> None:
         self.rejections.append(Rejection(code, reason))
@@ -141,14 +142,18 @@ class RefinePhase:
             if out_of_budget
             else ("error" if tally.error and not tally.refined else "done")
         )
-        return PhaseResult(
+        result = PhaseResult(
             self.name,
             status,
             summary,
             changed=tally.refined,
             error=tally.error if status == "error" else None,
             notes=tally.notes[:MAX_NOTES],
+            rejected=tally.rejections,
         )
+        for refined_id, raw_id in tally.swapped:  # the long-term memories are not in the V2 store
+            result.record("memory", refined_id, "refined", ref=raw_id)
+        return result
 
     # --- one memory ---------------------------------------------------------------------------
 
@@ -178,6 +183,7 @@ class RefinePhase:
             return
         if self._swap(store, raw, refined):
             tally.refined += 1
+            tally.swapped.append((refined.id, raw.id))
             tally.notes.append(
                 f"refinaria: {raw.text} — {refined.contexto or 'sem contexto novo'}"
                 f" (relevância {refined.relevancia:.2f})"

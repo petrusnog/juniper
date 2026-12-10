@@ -30,7 +30,7 @@ class EmotionRestPhase:
         if base is None or night.rem_relief <= 0:
             return PhaseResult(self.name, "skipped", "sem memória refinada ou o REM está desligado")
         store: Any = base.store
-        cooled = 0
+        cooled: list[str] = []
         for memory in store.list_memories(None, False):
             if memory.status_reflexao != "refinada" or not memory.sentimento:
                 continue
@@ -44,13 +44,16 @@ class EmotionRestPhase:
             if softer != memory.sentimento:
                 if not ctx.dry_run:
                     store.update(memory.id, sentimento=softer)
-                cooled += 1
-        return PhaseResult(
+                cooled.append(memory.id)
+        result = PhaseResult(
             self.name,
             "done",
-            f"{cooled} lembrança(s) com a carga emocional um pouco mais fria",
-            changed=cooled,
+            f"{len(cooled)} lembrança(s) com a carga emocional um pouco mais fria",
+            changed=len(cooled),
         )
+        for memory_id in cooled:
+            result.record("memory", memory_id, "cooled")
+        return result
 
 
 class PrunePhase:

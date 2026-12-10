@@ -30,7 +30,8 @@ from brain.llm.base import LLMProvider
 from brain.llm.errors import LLMError
 from brain.llm.types import Message
 from brain.memory.errors import MemoryUnavailableError
-from brain.memory.v2.guards import NightMaterial, build_night_material
+from brain.memory.v2.changelog import MAX_CHANGES, MAX_REFUSED, RecordingDocStore
+from brain.memory.v2.guards import NightMaterial, Rejection, build_night_material
 from brain.memory.v2.models import DreamRun, JournalEntry, TranscriptTurn, utcnow
 from brain.memory.v2.overlay import OverlayDocStore
 from brain.memory.v2.store import V2Data
@@ -154,6 +155,20 @@ class PhaseResult:
     tokens: int = 0
     error: str | None = None
     notes: list[str] = field(default_factory=list)  # what the phase proposed (shown on --dry-run)
+    # The exact journal (T-246): what the phase wrote, as ids and ops, never text. The V2
+    # collections are filled in by the runner (``RecordingDocStore``); a phase that writes
+    # elsewhere (the v1 memories) adds its own with ``record``.
+    changes: list[dict[str, Any]] = field(default_factory=list)
+    rejected: list[Rejection] = field(default_factory=list)  # proposals the code turned down
+
+    def record(self, kind: str, doc_id: str, op: str, *, hint: str = "", ref: str = "") -> None:
+        """One thing the phase did outside the V2 store (a memory of the long-term layer)."""
+        entry: dict[str, Any] = {"kind": kind, "id": doc_id, "op": op}
+        if hint:
+            entry["hint"] = hint
+        if ref:
+            entry["ref"] = ref
+        self.changes.append(entry)
 
     def to_doc(self) -> dict[str, Any]:
         return {
@@ -163,6 +178,11 @@ class PhaseResult:
             "changed": self.changed,
             "tokens": self.tokens,
             "error": self.error,
+            "changes": self.changes[:MAX_CHANGES],
+            "changes_total": len(self.changes),
+            # the reason is a code and a line the guards wrote: it never carries the proposal's text
+            "refused": [{"why": r.code, "reason": r.reason} for r in self.rejected[:MAX_REFUSED]],
+            "refused_total": len(self.rejected),
         }
 
 
@@ -328,7 +348,10 @@ class NightRunner:
         night = self.config.night
         budget = Budget(night.max_tokens, night.max_minutes * 60, self._monotonic)
         overlay = OverlayDocStore(self.data.docs) if dry_run else None
-        data = V2Data.over(overlay) if overlay is not None else self.data
+        # Every write of every phase goes through this recorder (the overlay, on a dry run): the
+        # exact journal of the night (T-246).
+        recorder = RecordingDocStore(overlay if overlay is not None else self.data.docs)
+        data = V2Data.over(recorder)
         run = DreamRun(started_at=self.clock(), dry_run=dry_run)
         if not dry_run:
             data.runs.save(run)
@@ -351,7 +374,7 @@ class NightRunner:
             dry_run=dry_run,
             clock=self.clock,
         )
-        results = [await self._run_phase(phase, ctx) for phase in self.phases]
+        results = [await self._run_phase(phase, ctx, recorder) for phase in self.phases]
 
         run.phases = [r.to_doc() for r in results]
         run.tokens_used = budget.used_tokens
@@ -376,8 +399,12 @@ class NightRunner:
         self._log(report)
         return report
 
-    async def _run_phase(self, phase: Phase, ctx: PhaseContext) -> PhaseResult:
+    async def _run_phase(
+        self, phase: Phase, ctx: PhaseContext, recorder: RecordingDocStore | None = None
+    ) -> PhaseResult:
         before = ctx.budget.used_tokens
+        if recorder is not None:
+            recorder.phase = phase.name
         try:
             result = await phase.run(ctx)
         except BudgetExceededError:
@@ -390,6 +417,8 @@ class NightRunner:
             )
             result = PhaseResult(phase.name, "error", error=f"{type(exc).__name__}: {exc}")
         result.tokens = ctx.budget.used_tokens - before
+        if recorder is not None:  # the V2 writes first, then what the phase noted by itself
+            result.changes = [*recorder.take(phase.name), *result.changes]
         return result
 
     def _advance_watermarks(

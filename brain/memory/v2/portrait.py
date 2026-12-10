@@ -18,6 +18,7 @@ from brain.eventlog import event_log
 from brain.memory.extraction import parse_json_object
 from brain.memory.secretfilter import mask_secrets
 from brain.memory.v2.beliefs import HELD, BeliefBook
+from brain.memory.v2.guards import Rejection
 from brain.memory.v2.models import Belief, Portrait, layer_of, utcnow
 from brain.memory.v2.night import PhaseContext, PhaseResult
 from brain.memory.v2.store import V2Data
@@ -176,10 +177,14 @@ class PortraitPhase:
         text = " ".join(mask_secrets(str(data.get("retrato") or "")).split())
         if not text:
             event_log.log("dream_rejections", phase=self.name, reasons=["retrato_vazio"])
-            return PhaseResult(self.name, "done", "o modelo não devolveu um retrato", 0)
+            result = PhaseResult(self.name, "done", "o modelo não devolveu um retrato", 0)
+            result.rejected.append(Rejection("retrato_vazio", "o modelo não devolveu um retrato"))
+            return result
         if len(text.split()) > words * WORDS_SLACK:
             event_log.log("dream_rejections", phase=self.name, reasons=["retrato_longo"])
-            return PhaseResult(self.name, "done", "retrato longo demais, recusado", 0)
+            result = PhaseResult(self.name, "done", "retrato longo demais, recusado", 0)
+            result.rejected.append(Rejection("retrato_longo", "o retrato passou do tamanho"))
+            return result
         changed = " ".join(mask_secrets(str(data.get("mudou") or "")).split())[:CHANGED_CHARS]
         saved = book.save(
             self.layer, text, changed or _default_change(change), [b.id for b in held]
