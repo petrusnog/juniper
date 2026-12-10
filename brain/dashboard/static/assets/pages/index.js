@@ -3,6 +3,7 @@ export const pages = [
   { id: "visao", title: "Visão geral", module: "/assets/pages/overview.js" },
   { id: "memorias", title: "Memórias", module: "/assets/pages/memories.js" },
   { id: "central", title: "Memória central", module: "/assets/pages/central.js" },
+  { id: "crencas", title: "Crenças", module: "/assets/pages/beliefs.js" },
   { id: "sonhos", title: "Sonhos", module: "/assets/pages/dreams.js" },
   { id: "conversas", title: "Conversas", module: "/assets/pages/conversations.js" },
   { id: "ocorrencias", title: "Ocorrências", module: "/assets/pages/occurrences.js" },

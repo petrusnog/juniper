@@ -333,7 +333,12 @@ class BeliefBook:
         return conf.confidence(belief.alpha, belief.beta)
 
     def forget(self, belief_id: str) -> bool:
-        return self.data.beliefs.delete(belief_id)
+        """Delete a belief and its confidence curve. What mentions it (a tension, a trial to
+        replace it) is already read as "gone" wherever it is used, so nothing else is rewritten."""
+        removed = self.data.beliefs.delete(belief_id)
+        if removed:
+            self.data.belief_history.delete_where({"belief_id": belief_id})
+        return removed
 
     # --- metacognition ------------------------------------------------------------------------
 

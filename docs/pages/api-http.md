@@ -100,7 +100,8 @@ Também só `POST` do dono, com as mesmas defesas ([ADR-028](../decisions/ADR-02
 | `POST /api/issues/<id>/note` | `text` | Anota no histórico. |
 | `POST /api/issues/<id>/delete` | `confirm` = o id | Apaga. |
 | `POST /api/memory/facts/<id>/forget` | `confirm` = o id | Esquece a memória e as versões antigas que ela substituiu. |
-| `POST /api/memory/beliefs/<id>/forget` | `confirm` = o id | Apaga a crença. |
+| `POST /api/memory/beliefs/<id>/forget` | `confirm` = o id | Apaga a crença e a curva de certeza dela. |
+| `POST /api/memory/beliefs/forget-many` | `ids` (separados por vírgula, até 50), `confirm` = a quantidade de ids | Apaga várias de uma vez. Tudo ou nada: se um id não existir mais, nada é apagado (404). |
 | `POST /api/memory/affects/clear` | `confirm=sentimentos` | Apaga todos os sentimentos. |
 | `POST /api/memory/concerns/<id>/weight` | `value` (0 a 1), `reason` | Muda o peso (fica no histórico). |
 | `POST /api/memory/persona/revert` | `to` (versão, opcional) | Volta à versão anterior como uma versão nova. |
@@ -133,7 +134,8 @@ Em `GET /api/occurrences`, `kind=registro` lista os registros (com `state` e `ty
 | `/api/overview` | — | Contadores de cada camada, humor e sentimentos de agora, traços e o último sonho. |
 | `/api/memories` | `type`, `status` (`active` padrão, `superseded`, `all`), `reflexao` (`bruta`, `refinada`), `q`, paginação | Os fatos da memória de longo prazo. |
 | `/api/memories/<id>` | — | Um fato, com a lembrança e a linhagem bruta → refinada. |
-| `/api/beliefs` | `status`, `topic`, `q`, `order=confidence`, paginação | Crenças com confiança, faixa, fontes. |
+| `/api/beliefs` | `status` (`live` = candidata, firme ou revisada), `layer` (`user`, `self`, `world`), `about`, `category`, `topic`, `q`, `superficial=1`, `order` (`updated`, `intensity`, `confidence`), paginação | Crenças com categoria, valência, intensidade, certeza, fontes e se é superficial. |
+| `/api/beliefs/summary` | — | Por camada: total de vivas, quantas são superficiais, quantas sem categoria e as categorias que as crenças têm, com a contagem; mais a regra de «superficial». |
 | `/api/beliefs/<id>` | — | Uma crença com cada evidência. |
 | `/api/affects` | `origin` (`conversa`, `sonho`), `kind`, paginação | Sentimentos. |
 | `/api/affects/<id>` | — | Um sentimento e o rastreio até a fala que o causou. |

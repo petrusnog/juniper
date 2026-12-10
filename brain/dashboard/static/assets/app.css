@@ -268,3 +268,18 @@ details.audit-group .audit-row:first-of-type { border-top: 0; }
 .rank th, .rank td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); }
 .rank th { color: var(--muted); font-weight: 400; }
 .pager .small { white-space: nowrap; }
+
+/* the Crenças page (T-244) */
+.grid > .card + .card { margin-top: 0; } /* a grid spaces its own cards */
+.belief { display: flex; flex-direction: column; gap: 2px; }
+.belief h2 { font-size: 1rem; margin: 4px 0; line-height: 1.35; }
+.belief h2 a { color: inherit; text-decoration: none; }
+.belief h2 a:hover { color: var(--accent); }
+.belief.thin { border-style: dashed; }
+.belief-pick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; align-self: flex-start; }
+.belief-pick input { width: 18px; height: 18px; accent-color: var(--accent); }
+.selbar {
+  position: sticky; top: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin: 12px 0; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.selbar button { min-height: 36px; padding: 4px 12px; }
