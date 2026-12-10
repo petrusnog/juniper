@@ -610,7 +610,7 @@ def build_api(sources: Sources) -> Api:
                 ledger = dream_ledger.load(store, _memory_store(), dream_ledger.widest(shown))
                 by_id = {r.id: r for r in shown}
                 for row in page["items"]:
-                    account = dream_ledger.changes_of(by_id[row["id"]], ledger, store)
+                    account = dream_ledger.changes_of(by_id[row["id"]], ledger)
                     row["available"] = account["available"]
                     row["summary"] = dream_ledger.summary(account)
             return page
@@ -625,7 +625,7 @@ def build_api(sources: Sources) -> Api:
             if run is None:
                 raise ApiError(404, "sonho não encontrado")
             ledger = dream_ledger.load(store, _memory_store(), dream_ledger.window_of(run))
-            account = dream_ledger.changes_of(run, ledger, store)
+            account = dream_ledger.changes_of(run, ledger)
             return {
                 **_run(run),
                 "changes": account,

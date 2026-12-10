@@ -88,9 +88,11 @@ class Ledger:
     """Everything a dream could have touched, loaded once for a range of time."""
 
     window: Window
-    memories: list[Memory] = field(default_factory=list)
-    beliefs: dict[str, Belief] = field(default_factory=dict)
+    memories: list[Memory] = field(default_factory=list)  # created or refined in the window
+    beliefs: dict[str, Belief] = field(default_factory=dict)  # only the ones the window touched
     points: list[BeliefPoint] = field(default_factory=list)
+    by_belief: dict[str, list[BeliefPoint]] = field(default_factory=dict)  # oldest first
+    before: dict[str, BeliefPoint] = field(default_factory=dict)  # last point before the window
     affects: list[Affect] = field(default_factory=list)
     portraits: list[Portrait] = field(default_factory=list)
     personas: list[PersonaState] = field(default_factory=list)
@@ -100,8 +102,33 @@ class Ledger:
     has_memory: bool = True  # False when the long-term memory (v1) is off
 
 
+def _matters(point: BeliefPoint) -> bool:
+    """A point that can make a belief "moved": evidence, or the move into retirement."""
+    return point.cause not in SKIPPED_CAUSES or point.status == "retired"
+
+
+def _memories_between(memory_store: Any | None, window: Window) -> list[Memory]:
+    """The memories created or refined in the window (and the raw ones they came from), without
+    reading every memory with its vector: that was what made the page slow."""
+    if memory_store is None:
+        return []
+    narrow = getattr(memory_store, "list_changed_between", None)
+    if narrow is not None:
+        return list(narrow(window.start, window.end))
+    everything = memory_store.list_memories(None, True)  # a store with no narrow query
+    by_id = {m.id: m for m in everything}
+    keep = {m.id: m for m in everything if window.has(m.created_at) or window.has(m.refinada_em)}
+    for m in list(keep.values()):
+        if m.refinada_de in by_id:
+            keep.setdefault(m.refinada_de, by_id[m.refinada_de])
+    return list(keep.values())
+
+
 def load(data: V2Data, memory_store: Any | None, window: Window) -> Ledger:
-    """Read, with the narrowest query each store allows, what falls in ``window``."""
+    """Read, with the narrowest query each store allows, what falls in ``window``.
+
+    Beliefs are read only when the window touched them (born in it, or moved by evidence): there
+    are hundreds, each with a vector, and the daily decay writes a point for every one of them."""
     between = {"$gte": window.start, "$lte": window.end}
     affects = {a.id: a for a in data.affects.list({"created_at": between})}
     for resolved in data.affects.list({"resolved_at": between}):
@@ -111,11 +138,28 @@ def load(data: V2Data, memory_store: Any | None, window: Window) -> Ledger:
     current = book.current()
     if current is not None and all(s.version != current.version for s in states):
         states.append(current)
+
+    points = data.belief_history.list({"at": between}, [("at", 1)])
+    by_belief: dict[str, list[BeliefPoint]] = {}
+    for point in points:
+        by_belief.setdefault(point.belief_id, []).append(point)
+    relevant = sorted({p.belief_id for p in points if _matters(p)})
+    beliefs = {b.id: b for b in data.beliefs.list({"created_at": between})}
+    before: dict[str, BeliefPoint] = {}
+    if relevant:
+        for b in data.beliefs.list({"_id": {"$in": relevant}}):
+            beliefs.setdefault(b.id, b)
+        for point in data.belief_history.list(
+            {"belief_id": {"$in": relevant}, "at": {"$lt": window.start}}, [("at", -1)]
+        ):
+            before.setdefault(point.belief_id, point)  # newest first: the first one is the last
     return Ledger(
         window=window,
-        memories=memory_store.list_memories(None, True) if memory_store is not None else [],
-        beliefs={b.id: b for b in data.beliefs.list()},
-        points=data.belief_history.list({"at": between}, [("at", 1)]),
+        memories=_memories_between(memory_store, window),
+        beliefs=beliefs,
+        points=points,
+        by_belief=by_belief,
+        before=before,
         affects=list(affects.values()),
         portraits=data.portraits.list(),
         personas=sorted(states, key=lambda s: s.version),
@@ -196,29 +240,31 @@ def _beliefs_new(ledger: Ledger, window: Window) -> list[dict[str, Any]]:
     return rows
 
 
-def _beliefs_moved(ledger: Ledger, data: V2Data, window: Window) -> list[dict[str, Any]]:
+def _last_before(ledger: Ledger, belief_id: str, start: datetime) -> BeliefPoint | None:
+    """The point of the curve just before ``start``: from the loaded ones, else from before them."""
+    earlier = [p for p in ledger.by_belief.get(belief_id, []) if _aware(p.at) < start]  # type: ignore[operator]
+    return earlier[-1] if earlier else ledger.before.get(belief_id)
+
+
+def _beliefs_moved(ledger: Ledger, window: Window) -> list[dict[str, Any]]:
     """Beliefs whose certainty or state moved because of evidence (not because of the daily decay).
 
     ``from`` is the last point of the curve before the window; a belief created tonight is in the
     "new" list instead."""
-    by_belief: dict[str, list[BeliefPoint]] = {}
-    for p in ledger.points:
-        if window.has(p.at):
-            by_belief.setdefault(p.belief_id, []).append(p)
     rows: list[dict[str, Any]] = []
-    for belief_id, points in by_belief.items():
+    for belief_id, all_points in ledger.by_belief.items():
+        points = [p for p in all_points if window.has(p.at)]
         belief = ledger.beliefs.get(belief_id)
-        if belief is None or window.has(belief.created_at):
-            continue  # gone since, or new tonight
+        if not points or belief is None or window.has(belief.created_at):
+            continue  # nothing in the window, gone since, or new tonight
         causes = Counter(p.cause for p in points if p.cause not in SKIPPED_CAUSES)
         last = max(points, key=lambda p: p.at)
-        before = data.belief_history.list(
-            {"belief_id": belief_id, "at": {"$lt": window.start}}, [("at", -1)], 1
-        )
-        start = before[0] if before else None
+        if not causes and last.status != "retired":
+            continue  # only the decay passed by: no need to look any further
+        start = _last_before(ledger, belief_id, window.start)
         retired = last.status == "retired" and (start is None or start.status != "retired")
         if not causes and not retired:
-            continue  # only the decay passed by
+            continue
         delta = last.confidence - start.confidence if start is not None else 0.0
         if retired:
             direction = "substituída" if belief.superseded_by else "aposentada"
@@ -356,9 +402,7 @@ def _conversations(ledger: Ledger, window: Window) -> list[dict[str, Any]]:
     return rows
 
 
-def changes_of(
-    run: DreamRun, ledger: Ledger, data: V2Data, now: datetime | None = None
-) -> dict[str, Any]:
+def changes_of(run: DreamRun, ledger: Ledger, now: datetime | None = None) -> dict[str, Any]:
     """The whole account of one dream. A rehearsal (``dry_run``) wrote nothing: no account."""
     if run.dry_run:
         return {
@@ -374,7 +418,7 @@ def changes_of(
         "facts": _clip(_facts(ledger, window)),
         "refined": _clip(_refined(ledger, window)),
         "beliefs_new": _clip(_beliefs_new(ledger, window)),
-        "beliefs_moved": _clip(_beliefs_moved(ledger, data, window)),
+        "beliefs_moved": _clip(_beliefs_moved(ledger, window)),
         "affects": _clip(_affects(ledger, window)),
         "resolved": _clip(_resolved(ledger, window)),
         "portraits": _clip(_portraits(ledger, window)),

@@ -248,8 +248,11 @@ def _remembering_to_doc(memory: Memory) -> dict[str, Any] | None:
     }
 
 
-def memory_from_doc(doc: Mapping[str, Any]) -> Memory:
-    """Inverse of ``memory_to_doc``. Raises ``VectorStoreError`` for a damaged document."""
+def memory_from_doc(doc: Mapping[str, Any], *, vector: bool = True) -> Memory:
+    """Inverse of ``memory_to_doc``. Raises ``VectorStoreError`` for a damaged document.
+
+    ``vector=False`` reads a document fetched *without* its embedding (a listing that must not pull
+    384 numbers per memory): the memory has an empty vector and is not fit to be searched."""
     try:
         source = doc.get("source") or {}
         memory = Memory(
@@ -258,7 +261,7 @@ def memory_from_doc(doc: Mapping[str, Any]) -> Memory:
             type=doc["type"],
             status=doc.get("status", "active"),
             superseded_by=doc.get("superseded_by"),
-            embedding=[float(x) for x in doc["embedding"]],
+            embedding=[float(x) for x in doc["embedding"]] if vector else [],
             embedding_model=doc["embedding_model"],
             source_kind=source.get("kind", "extracted"),
             session_id=source.get("session_id"),
@@ -268,7 +271,8 @@ def memory_from_doc(doc: Mapping[str, Any]) -> Memory:
             created_at=doc["created_at"],
             updated_at=doc["updated_at"],
         )
-        memory.validate()
+        if vector:
+            memory.validate()
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise VectorStoreError(f"memória corrompida ({doc.get('_id')}): {exc}") from exc
     return memory

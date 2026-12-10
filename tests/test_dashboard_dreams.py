@@ -6,12 +6,15 @@ import copy
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import mongomock
 import pytest
 
 from brain.config import MemoryV2Settings
 from brain.dashboard import dreams as ledger
 from brain.dashboard.routes import build_api
 from brain.dashboard.sources import Sources
+from brain.memory.longterm import LongTermMemory
+from brain.memory.mongo import MongoConnection, MongoVectorStore
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.models import (
     Affect,
@@ -26,7 +29,7 @@ from brain.memory.v2.models import (
 )
 from brain.memory.v2.persona import PersonaBook
 from tests.test_dashboard_api import World
-from tests.test_extraction import FakeEmbedder
+from tests.test_extraction import MODEL, FakeEmbedder
 
 START = datetime(2026, 12, 9, 6, 0, tzinfo=UTC)  # 03:00 in the agent's zone
 END = START + timedelta(minutes=2)
@@ -35,13 +38,13 @@ BEFORE = START - timedelta(hours=6)
 AFTER = END + timedelta(hours=6)
 
 
-def run_of(world: World, **kw: Any) -> DreamRun:
+def run_of(world: DreamWorld, **kw: Any) -> DreamRun:
     run = DreamRun(started_at=START, finished_at=END, status="done", **kw)
     world.data.runs.save(run)
     return run
 
 
-def belief_at(world: World, moment: datetime, text: str, **kw: Any) -> Any:
+def belief_at(world: DreamWorld, moment: datetime, text: str, **kw: Any) -> Any:
     book = BeliefBook(world.data, FakeEmbedder(), MemoryV2Settings().beliefs, lambda: moment)
     belief, _ = book.create(
         text, "gostos", Evidence("observation", "s", 1), attributes={"category": "gostos"}, **kw
@@ -49,21 +52,34 @@ def belief_at(world: World, moment: datetime, text: str, **kw: Any) -> Any:
     return belief
 
 
-async def account(world: World, run: DreamRun) -> dict[str, Any]:
+async def account(world: DreamWorld, run: DreamRun) -> dict[str, Any]:
     status, body = await world.api.handle(f"/dreams/{run.id}", {})
     assert status == 200, body
     return body  # type: ignore[no-any-return]
 
 
+class DreamWorld(World):
+    """The usual world, with the long-term memory over ``mongomock``: the dream page now asks the
+    store for narrow queries (``$or``, ``$in``, no vectors), which the simple fake cannot answer."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        connection = MongoConnection()
+        connection._client = mongomock.MongoClient(tz_aware=True)  # type: ignore[assignment]
+        self.store = MongoVectorStore(connection, embedding_model=MODEL)
+        self.memory = LongTermMemory(self.store, FakeEmbedder(), None, None)  # type: ignore[arg-type]
+        self.api = build_api(Sources(memory=self.memory, data=self.data))
+
+
 @pytest.fixture
-def world() -> World:
-    return World()
+def world() -> DreamWorld:
+    return DreamWorld()
 
 
 # --- what falls inside the dream ----------------------------------------------------------------
 
 
-async def test_only_what_happened_inside_the_dream_is_listed(world: World) -> None:
+async def test_only_what_happened_inside_the_dream_is_listed(world: DreamWorld) -> None:
     run = run_of(world)
     old = world.memory_item("Petrus gosta de jazz.", created_at=BEFORE)
     fresh = world.memory_item("Petrus mora em Olinda.", created_at=INSIDE)
@@ -82,7 +98,7 @@ async def test_only_what_happened_inside_the_dream_is_listed(world: World) -> No
 
 
 async def test_a_refined_memory_shows_the_lembranca_and_the_raw_it_came_from(
-    world: World,
+    world: DreamWorld,
 ) -> None:
     run = run_of(world)
     raw = world.memory_item("Petrus compõe música.", created_at=BEFORE)
@@ -108,7 +124,7 @@ async def test_a_refined_memory_shows_the_lembranca_and_the_raw_it_came_from(
 
 
 async def test_the_daily_decay_is_not_a_change_but_evidence_and_retirement_are(
-    world: World,
+    world: DreamWorld,
 ) -> None:
     run = run_of(world)
     strong = belief_at(world, BEFORE, "Petrus gosta de jazz")
@@ -143,7 +159,7 @@ async def test_the_daily_decay_is_not_a_change_but_evidence_and_retirement_are(
     assert moved[replaced.id]["direction"] == "substituída"  # retired because a new one took over
 
 
-async def test_a_belief_born_tonight_is_new_not_moved(world: World) -> None:
+async def test_a_belief_born_tonight_is_new_not_moved(world: DreamWorld) -> None:
     run = run_of(world)
     born = belief_at(world, INSIDE, "Petrus gosta de café")
     world.data.belief_history.save(BeliefPoint(born.id, 0.7, 2, "active", "observation", at=INSIDE))
@@ -152,7 +168,7 @@ async def test_a_belief_born_tonight_is_new_not_moved(world: World) -> None:
     assert changes["beliefs_moved"]["total"] == 0
 
 
-async def test_feelings_portraits_concerns_diary_and_conversations(world: World) -> None:
+async def test_feelings_portraits_concerns_diary_and_conversations(world: DreamWorld) -> None:
     run = run_of(world)
     kept = Affect("alegria", 0.7, 0.6, ["fact:x"], origin="sonho", created_at=INSIDE)
     talk = Affect("raiva", -0.6, 0.5, [], origin="conversa", created_at=INSIDE)  # not the dream's
@@ -194,7 +210,7 @@ async def test_feelings_portraits_concerns_diary_and_conversations(world: World)
     ]
 
 
-async def test_the_personality_of_the_night_against_the_version_before(world: World) -> None:
+async def test_the_personality_of_the_night_against_the_version_before(world: DreamWorld) -> None:
     run = run_of(world)
     book = PersonaBook(world.data, MemoryV2Settings().persona, lambda: BEFORE)
     first = book.ensure()
@@ -216,7 +232,7 @@ async def test_the_personality_of_the_night_against_the_version_before(world: Wo
 # --- special runs -------------------------------------------------------------------------------
 
 
-async def test_a_rehearsal_has_no_account(world: World) -> None:
+async def test_a_rehearsal_has_no_account(world: DreamWorld) -> None:
     run = DreamRun(started_at=START, finished_at=END, status="done", dry_run=True)
     world.data.runs.save(run)
     body = await account(world, run)
@@ -224,7 +240,7 @@ async def test_a_rehearsal_has_no_account(world: World) -> None:
     assert body["summary"] == []
 
 
-async def test_a_dream_still_running_reads_up_to_now(world: World) -> None:
+async def test_a_dream_still_running_reads_up_to_now(world: DreamWorld) -> None:
     run = DreamRun(started_at=datetime.now(UTC) - timedelta(minutes=3), status="running")
     world.data.runs.save(run)
     world.memory_item("Petrus aprendeu a tocar piano.", created_at=datetime.now(UTC))
@@ -246,13 +262,13 @@ async def test_without_the_long_term_memory_the_rest_still_works() -> None:
     assert body["changes"]["facts"]["total"] == 0 and body["changes"]["beliefs_new"]["total"] == 1
 
 
-async def test_an_unknown_dream_is_a_typed_404(world: World) -> None:
+async def test_an_unknown_dream_is_a_typed_404(world: DreamWorld) -> None:
     status, body = await world.api.handle("/dreams/run_nada", {})
     assert status == 404 and "sonho" in body["error"]
 
 
 async def test_long_sections_are_cut_but_the_total_stays_true(
-    world: World, monkeypatch: pytest.MonkeyPatch
+    world: DreamWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ledger, "MAX_ITEMS", 2)
     run = run_of(world)
@@ -265,7 +281,9 @@ async def test_long_sections_are_cut_but_the_total_stays_true(
 # --- the list ----------------------------------------------------------------------------------
 
 
-async def test_the_list_summary_and_the_detail_agree_and_dreams_do_not_mix(world: World) -> None:
+async def test_the_list_summary_and_the_detail_agree_and_dreams_do_not_mix(
+    world: DreamWorld,
+) -> None:
     night1 = run_of(world)
     day2 = START + timedelta(days=1)
     night2 = DreamRun(started_at=day2, finished_at=day2 + timedelta(minutes=2), status="done")
@@ -318,3 +336,65 @@ def test_the_summary_hides_zeros_and_pluralizes() -> None:
         "personalidade na v49 (3 traços mexeram)",
     ]
     assert ledger.summary({"available": False}) == []
+
+
+# --- it must stay fast with real amounts of data (the page failed with production data) ---------
+
+
+def seed_many_beliefs(world: DreamWorld, beliefs: int, nights: int) -> list[DreamRun]:
+    """Many beliefs, each with a decay point on every night: the daily write of the real thing."""
+    runs = []
+    for n in range(nights):
+        started = START - timedelta(days=n)
+        run = DreamRun(
+            started_at=started, finished_at=started + timedelta(minutes=2), status="done"
+        )
+        world.data.runs.save(run)
+        runs.append(run)
+    for i in range(beliefs):
+        belief = belief_at(world, BEFORE - timedelta(days=60), f"Crença número {i} bem distinta")
+        for n in range(nights):
+            at = START - timedelta(days=n) + timedelta(minutes=1)
+            world.data.belief_history.save(BeliefPoint(belief.id, 0.6, 3, "active", "decay", at=at))
+    return runs
+
+
+async def test_the_list_does_not_query_once_per_belief(world: DreamWorld) -> None:
+    seed_many_beliefs(world, beliefs=60, nights=10)
+    calls: list[str] = []
+    docs = world.data.docs
+    original = docs.find
+
+    def counting(collection: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(collection)
+        return original(collection, *args, **kwargs)
+
+    docs.find = counting  # type: ignore[method-assign]
+    status, page = await world.api.handle("/dreams", {"limit": ["10"]})
+    assert status == 200 and len(page["items"]) == 10
+    # a fixed handful of reads for the whole page, not 10 nights x 60 beliefs of them
+    assert len(calls) < 30, calls
+
+
+async def test_beliefs_the_dream_did_not_touch_are_not_read(world: DreamWorld) -> None:
+    seed_many_beliefs(world, beliefs=40, nights=1)
+    window = ledger.Window(START, END)
+    loaded = ledger.load(world.data, world.memory.store, window)
+    assert loaded.beliefs == {} and len(loaded.points) == 40  # only the decay passed by
+    touched = belief_at(world, BEFORE, "Petrus gosta de café com leite")
+    world.data.belief_history.save(
+        BeliefPoint(touched.id, 0.9, 5, "active", "observation", at=INSIDE)
+    )
+    loaded = ledger.load(world.data, world.memory.store, window)
+    assert set(loaded.beliefs) == {touched.id}  # the one that moved, and nothing else
+
+
+async def test_the_dream_reads_the_memories_without_their_vectors(world: DreamWorld) -> None:
+    world.memory_item("Petrus mora em Olinda.", created_at=INSIDE)
+    loaded = ledger.load(world.data, world.memory.store, ledger.Window(START, END))
+    (fact,) = loaded.memories
+    assert fact.embedding == []  # the 384 numbers stayed in the database
+    # and the page still works with a store that has no narrow query
+    world.memory.store.list_changed_between = None  # type: ignore[method-assign,assignment]
+    again = ledger.load(world.data, world.memory.store, ledger.Window(START, END))
+    assert [m.id for m in again.memories] == [fact.id]
