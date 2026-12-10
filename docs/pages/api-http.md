@@ -144,7 +144,8 @@ Em `GET /api/occurrences`, `kind=registro` lista os registros (com `state` e `ty
 | `/api/concerns` | — | As preocupações e os pesos. |
 | `/api/core` | — | O núcleo da persona e o perfil. |
 | `/api/notes` | `interest`, `uncertainty`, `source`, `kind`, `q`, paginação | As notas de estudo. |
-| `/api/dreams` | paginação | As execuções do sonho: fases, tokens, erros. |
+| `/api/dreams` | paginação | As execuções do sonho: fases, tokens, erros e, em cada uma, o `summary` do que mudou (lista de `{key, count, text, tone}`; vazio num ensaio) e `available` (falso num ensaio). |
+| `/api/dreams/<id>` | — | Um sonho com `changes`: fatos novos, memórias refinadas, crenças novas e as que mudaram (certeza de → para, estado, causas), sentimentos, mágoas desfeitas, retratos, personalidade, preocupações, diário e conversas lidas, cada seção com `total` e `items` (até 200). É **reconstruído pelo horário** do sonho (`source: "window"`); o que foi apagado ou recusado não aparece. Ensaio: `changes.available` é falso. |
 | `/api/journal` | `days` (1 a 3650, padrão 30), `kind` | O diário. |
 | `/api/sessions` | paginação | As conversas (503 com `dashboard.transcripts: false`). |
 | `/api/sessions/<id>` | — | Os turnos de uma conversa; a resposta depois de ferramentas fica de fora. |

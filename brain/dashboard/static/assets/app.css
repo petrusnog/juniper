@@ -283,3 +283,12 @@ details.audit-group .audit-row:first-of-type { border-top: 0; }
   margin: 12px 0; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
 }
 .selbar button { min-height: 36px; padding: 4px 12px; }
+
+/* the Sonhos page (T-245) */
+ul.stack > li { border-top: 1px solid var(--line); }
+ul.stack > li:first-child { border-top: 0; }
+ul.plain li.block-item { display: block; } /* beats `ul.plain li` (flex): these hold paragraphs */
+li.block-item p { margin: 4px 0; }
+li.block-item .row { margin: 6px 0; }
+.card.run h2 { margin-bottom: 4px; }
+.card.run .chips { margin: 10px 0; }

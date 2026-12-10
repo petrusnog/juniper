@@ -16,6 +16,7 @@ from brain.config import settings
 from brain.core.persona import load_core
 from brain.dashboard import activity as audit_panel
 from brain.dashboard import beliefs as belief_rules
+from brain.dashboard import dreams as dream_ledger
 from brain.dashboard import occurrences, ops
 from brain.dashboard.api import Api, ApiError, Query, first
 from brain.dashboard.search import SEARCH_TYPES, run_search
@@ -595,12 +596,41 @@ def build_api(sources: Sources) -> Api:
             "phases": r.phases,
         }
 
+    def _memory_store() -> Any | None:
+        return getattr(memory, "store", None)
+
     async def dreams(query: Query) -> Any:
         store = need_v2()
 
         def read() -> dict[str, Any]:
             runs = store.runs.list(sort=[("started_at", -1)])
-            return paged([_run(r) for r in runs], query)
+            page = paged([_run(r) for r in runs], query)
+            shown = [r for r in runs if r.id in {row["id"] for row in page["items"]}]
+            if shown:  # one reading of the data for the whole page, then a cut per dream
+                ledger = dream_ledger.load(store, _memory_store(), dream_ledger.widest(shown))
+                by_id = {r.id: r for r in shown}
+                for row in page["items"]:
+                    account = dream_ledger.changes_of(by_id[row["id"]], ledger, store)
+                    row["available"] = account["available"]
+                    row["summary"] = dream_ledger.summary(account)
+            return page
+
+        return await _blocking(read)
+
+    async def dream_detail(query: Query) -> Any:
+        store = need_v2()
+
+        def read() -> dict[str, Any]:
+            run = store.runs.get(query["_id"][0])
+            if run is None:
+                raise ApiError(404, "sonho não encontrado")
+            ledger = dream_ledger.load(store, _memory_store(), dream_ledger.window_of(run))
+            account = dream_ledger.changes_of(run, ledger, store)
+            return {
+                **_run(run),
+                "changes": account,
+                "summary": dream_ledger.summary(account),
+            }
 
         return await _blocking(read)
 
@@ -904,6 +934,7 @@ def build_api(sources: Sources) -> Api:
         "/concerns": concerns,
         "/core": core,
         "/dreams": dreams,
+        "/dreams/": dream_detail,
         "/journal": journal,
         "/sessions": sessions,
         "/sessions/": session_turns,
