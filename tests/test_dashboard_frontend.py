@@ -241,3 +241,10 @@ def test_the_conversations_page_shows_titles_and_renames_through_the_post_api() 
     assert "s.title || s.preview || s.session_id" in source  # the id is the last resort
     assert "post(`/sessions/${encodeURIComponent(id)}/rename`" in source
     assert "maxlength: 80" in source
+
+
+def test_the_audit_record_links_the_beliefs_it_activated() -> None:
+    source = (ASSETS / "pages" / "audit.js").read_text()
+    assert 'o.action === "memory.beliefs"' in source
+    assert "#/crencas/${encodeURIComponent(b.id)}" in source
+    assert "innerHTML" not in source  # the belief text is the person's: text nodes only

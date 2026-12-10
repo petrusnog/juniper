@@ -481,3 +481,48 @@ def test_band_without_sources_keeps_the_numeric_rule() -> None:
     assert conf.band(0.9, 8.0) == "tenho bastante certeza"
     assert conf.band(0.9, 8.0, sources=2) == "acho que"
     assert conf.band(0.9, 8.0, sources=3) == "tenho bastante certeza"
+
+
+# --- the audit of what was put in the prompt ---------------------------------------------------
+
+
+def _opinion_events() -> list[dict[str, Any]]:
+    import json  # noqa: PLC0415
+
+    from brain.eventlog import event_log  # noqa: PLC0415
+
+    rows = [
+        json.loads(line)
+        for path in event_log.directory.glob("*.jsonl")
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    return [r for r in rows if r.get("event") == "opinions"]
+
+
+async def test_the_audit_records_which_beliefs_were_shown_and_why() -> None:
+    data, made = seeded(2, alpha=12.0, beta=2.0)
+    await context(data, relevance=0.1).context_for(BROAD)
+
+    [event] = _opinion_events()
+    assert event["query"] == BROAD and event["shown"] == len(event["beliefs"])
+    row = next(b for b in event["beliefs"] if b["id"] == made[0].id)
+    assert row["statement"] == made[0].statement  # the text, as the person asked
+    assert row["words"] == "tenho bastante certeza" and row["layer"] == "user"
+    assert row["origin"] in ("relevant", "general")
+    if row["origin"] == "relevant":
+        assert -1 <= row["similarity"] <= 1 and row["weight"] is not None
+
+
+async def test_the_audit_counts_what_the_token_budget_left_out() -> None:
+    data, _ = seeded(3)
+    await context(data, config=quiet(max_tokens=125), relevance=0.1).context_for(BROAD)
+
+    [event] = _opinion_events()
+    assert event["cut"] == event["relevant"] + event["general"] - event["shown"]
+    assert event["shown"] >= 1 and event["cut"] >= 1
+
+
+async def test_a_preview_leaves_no_audit_record() -> None:
+    data, _ = seeded(2)
+    await context(data, relevance=0.1).preview(BROAD)
+    assert _opinion_events() == []

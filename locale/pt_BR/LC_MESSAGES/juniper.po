@@ -403,3 +403,9 @@ msgid "Received your message ({count} character)"
 msgid_plural "Received your message ({count} characters)"
 msgstr[0] "Recebi sua mensagem ({count} caractere)"
 msgstr[1] "Recebi sua mensagem ({count} caracteres)"
+
+#: brain/activity/catalog.py
+msgid "Consulted {count} opinion for this message ({relevant} by relevance)"
+msgid_plural "Consulted {count} opinions for this message ({relevant} by relevance)"
+msgstr[0] "Consultei {count} opinião para esta mensagem ({relevant} por relevância)"
+msgstr[1] "Consultei {count} opiniões para esta mensagem ({relevant} por relevância)"
