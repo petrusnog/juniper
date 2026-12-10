@@ -262,6 +262,7 @@ class BeliefReflectionPhase:
             summary,
             changed=tally.created + tally.reinforced + tally.weakened + len(review.retired),
             notes=tally.notes[:MAX_NOTES],
+            rejected=tally.rejections,
         )
 
     # --- one night's reflection ---------------------------------------------------------------

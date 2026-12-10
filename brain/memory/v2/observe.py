@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from brain.core.session import Turn
 from brain.memory.background import is_trivial
 from brain.memory.extraction import ExtractionResult, MemoryExtractor
+from brain.memory.v2.guards import Rejection
 from brain.memory.v2.night import PhaseContext, PhaseResult, SessionMaterial, estimate_tokens
 from brain.memory.v2.overlay import SnapshotVectorStore
 from brain.memory.vector import Memory
@@ -98,9 +99,15 @@ class _Tally:
     skipped_trivial: int = 0
     errors: list[str] = field(default_factory=list)
     facts: list[Memory] = field(default_factory=list)  # the facts stored tonight
+    refreshed: list[str] = field(default_factory=list)  # ids of facts seen again
+    replaced: list[tuple[str, str]] = field(default_factory=list)  # (old id, new id)
+    refused: list[Rejection] = field(default_factory=list)  # the reason, never the text
 
     def add(self, result: ExtractionResult) -> None:
         self.facts.extend(result.added)
+        self.refreshed.extend(result.duplicates)
+        self.replaced.extend(result.superseded)
+        self.refused.extend(Rejection("extracao", reason) for _, reason in result.rejected)
         self.added += len(result.added)
         self.duplicates += len(result.duplicates)
         self.superseded += len(result.superseded)
@@ -142,14 +149,23 @@ class ObservationPhase:
             [f"guardaria: {m.text}" for m in store.added()[:MAX_NOTES]] if store is not None else []
         )
         status = "error" if tally.errors and not (tally.added or tally.duplicates) else "done"
-        return PhaseResult(
+        result = PhaseResult(
             self.name,
             status,
             summary,
             changed=tally.added + tally.superseded,
             error=tally.errors[0] if status == "error" else None,
             notes=notes,
+            rejected=tally.refused,
         )
+        # the long-term memories are not in the V2 store: the phase says what it did to them
+        for fact in tally.facts:
+            result.record("fact", fact.id, "created")
+        for old_id, new_id in tally.replaced:
+            result.record("fact", old_id, "superseded", ref=new_id)
+        for fact_id in tally.refreshed:
+            result.record("fact", fact_id, "refreshed")
+        return result
 
     async def _long_messages(
         self, ctx: PhaseContext, extractor: MemoryExtractor, item: SessionMaterial, tally: _Tally

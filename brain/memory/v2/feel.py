@@ -94,6 +94,7 @@ class AffectPhase:
             summary,
             changed=tally.recorded + tally.repaired,
             notes=tally.notes[:MAX_NOTES],
+            rejected=tally.rejections,
         )
 
     # --- repair -------------------------------------------------------------------------------

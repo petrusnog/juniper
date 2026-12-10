@@ -198,6 +198,7 @@ class WorldPhase:
             summary,
             tally.created + tally.reinforced + tally.weakened + expired,
             notes=tally.notes[:MAX_NOTES],
+            rejected=tally.rejections,
         )
 
     # --- one proposal -------------------------------------------------------------------------
