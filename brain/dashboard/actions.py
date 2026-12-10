@@ -18,6 +18,7 @@ from typing import Any
 
 from brain.auth import Principal
 from brain.core.title import clean_title
+from brain.dashboard import beliefs as belief_rules
 from brain.dashboard.api import ApiError
 from brain.dashboard.jobs import JobBusyError, JobUnknownError
 from brain.dashboard.sources import Sources
@@ -189,6 +190,8 @@ class Actions:
             state = PersonaBook(data).revert(int(raw) if raw else None)
             self.audit(who, "persona_revert", str(state.version))
             return _ok(version=state.version)
+        if kind == "beliefs" and parts[1:] == ["forget-many"]:
+            return self._forget_beliefs(data, query, who)
         if len(parts) != 3:
             raise ApiError(404, "não existe")
         item_id, action = parts[1], parts[2]
@@ -211,6 +214,24 @@ class Actions:
             raise ApiError(404, "não encontrado")
         self.audit(who, f"{kind}_forget", item_id)
         return _ok(id=item_id)
+
+    def _forget_beliefs(self, data: Any, query: Query, who: Principal) -> Result:
+        """T-244: several beliefs at once (the Crenças page). Nothing is deleted unless every id
+        exists and the owner typed how many there are, so a stale selection cannot wipe more or
+        less than what was on the screen."""
+        ids = belief_rules.parse_ids(_one(query, "ids"))
+        if not ids:
+            raise ApiError(400, "Escolha ao menos uma crença.")
+        if len(ids) > belief_rules.MAX_BATCH:
+            raise ApiError(400, f"No máximo {belief_rules.MAX_BATCH} crenças por vez.")
+        self.confirm(query, str(len(ids)))
+        book = BeliefBook(data)
+        missing = [i for i in ids if book.get(i) is None]
+        if missing:
+            raise ApiError(404, f"{len(missing)} crença(s) não existe(m) mais; recarregue a lista.")
+        removed = [i for i in ids if book.forget(i)]
+        self.audit(who, "beliefs_forget_many", ",".join(removed))
+        return _ok(removed=len(removed))
 
     # --- jobs (ADR-028) ------------------------------------------------------------------------
 

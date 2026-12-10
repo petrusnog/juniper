@@ -19,6 +19,7 @@ Tudo o que ela sabe é uma **crença**, em três camadas: **user** (o Petrus; as
 - [A escada do senso de si](memoria-v2.md#escada-v4): degraus 1 a 3, cada um com a evidência que exige.
 - [O mundo pelo sonho](memoria-v2.md#mundo-v4): leituras da web viram crenças com volatilidade e perguntas em aberto.
 - A [Evolução V4 no dashboard](dashboard.md) e os comandos `juniper memory categories` e `portrait`.
+- A página **Crenças** do [dashboard](dashboard.md): filtro por camada e categoria, as superficiais e a remoção em lote.
 
 ## Migrar os dados antigos {#migracao kind=funcao file=brain/memory/v2/migrate.py}
 

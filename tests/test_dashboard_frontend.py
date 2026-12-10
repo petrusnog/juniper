@@ -41,7 +41,7 @@ def test_every_registered_page_has_its_module_and_a_render_function() -> None:
     pages = pages_registry()
     ids = [p[0] for p in pages]
     assert ids == [
-        "visao", "memorias", "central", "sonhos", "conversas",
+        "visao", "memorias", "central", "crencas", "sonhos", "conversas",
         "ocorrencias", "pesquisa", "afetos", "evolucao", "tarefas", "auditoria", "logs", "saude",
         "usuarios",
     ]  # fmt: skip

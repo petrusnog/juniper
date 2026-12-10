@@ -37,7 +37,8 @@ As mesmas operações dos comandos `juniper memory …`, pelo navegador, só par
 | Onde | Ação | Confirmação |
 |---|---|---|
 | Memórias (detalhe) | Esquecer a memória, junto com as versões antigas que ela substituiu | digitar o id |
-| Memória central | Esquecer uma opinião (crença) | digitar o id |
+| Memória central, Crenças | Esquecer uma opinião (crença) | digitar o id |
+| Crenças | Esquecer várias crenças de uma vez (até 50) | digitar a quantidade |
 | Memória central | Mudar o peso de uma preocupação (0 a 1, fica no histórico dela) | não pede |
 | Memória central | Voltar a personalidade à versão anterior (cria uma versão nova; o histórico fica) | não pede |
 | Afetos | Apagar todos os sentimentos | digitar `sentimentos` |

@@ -15,6 +15,7 @@ from brain import i18n
 from brain.config import settings
 from brain.core.persona import load_core
 from brain.dashboard import activity as audit_panel
+from brain.dashboard import beliefs as belief_rules
 from brain.dashboard import occurrences, ops
 from brain.dashboard.api import Api, ApiError, Query, first
 from brain.dashboard.search import SEARCH_TYPES, run_search
@@ -29,7 +30,7 @@ from brain.memory.v2.affect import AffectBook
 from brain.memory.v2.beliefs import BeliefBook
 from brain.memory.v2.confidence import distinct_sources
 from brain.memory.v2.context import V2Context, state_lines
-from brain.memory.v2.models import utcnow
+from brain.memory.v2.models import LAYERS, layer_of, utcnow
 from brain.memory.v2.pad import octant_words
 from brain.memory.v2.persona import PersonaBook, drift, persona_lines
 from brain.memory.v2.tone import voice_lines
@@ -281,6 +282,8 @@ def build_api(sources: Sources) -> Api:
             "evidence_for": len(b.evidence_for),
             "evidence_against": len(b.evidence_against),
             "user_confirmed": b.user_confirmed,
+            "layer": layer_of(b.about),
+            "superficial": belief_rules.is_superficial(b, book.intensity_of(b)),
             "created_at": b.created_at,
             "updated_at": b.updated_at,
         }
@@ -294,24 +297,39 @@ def build_api(sources: Sources) -> Api:
     async def beliefs(query: Query) -> Any:
         store = need_v2()
         status, topic, text = first(query, "status"), first(query, "topic"), first(query, "q")
-        about = first(query, "about")
+        about, layer = first(query, "about"), first(query, "layer")
+        category = first(query, "category")
+        only_superficial = first(query, "superficial") in ("1", "true")
+        order = first(query, "order")
+        if layer and layer not in LAYERS:
+            raise ApiError(400, "layer deve ser user, self ou world")
+        if order and order not in belief_rules.ORDERS:
+            raise ApiError(400, "order deve ser updated, intensity ou confidence")
 
         def read() -> dict[str, Any]:
             book = BeliefBook(store, sources.embedder, settings.memory.v2.beliefs)
             items = [
                 b
                 for b in store.beliefs.list(sort=[("updated_at", -1)])
-                if (not status or b.status == status)
-                and (not about or b.about == about)
-                and (not topic or b.topic == topic)
+                if belief_rules.matches(
+                    b, status=status, about=about, layer=layer, topic=topic, category=category
+                )
                 and contains(b.statement, text)
             ]
             rows = [_belief_row(book, b) for b in items]
-            if first(query, "order") == "confidence":
-                rows.sort(key=lambda r: -r["confidence"])
-            return paged(rows, query)
+            if only_superficial:
+                rows = [r for r in rows if r["superficial"]]
+            return paged(belief_rules.sort_rows(rows, order), query)
 
         return await _blocking(read)
+
+    async def belief_summary(query: Query) -> Any:
+        store = need_v2()
+        return await _blocking(
+            lambda: belief_rules.summary(
+                store, BeliefBook(store, sources.embedder, settings.memory.v2.beliefs)
+            )
+        )
 
     async def belief_detail(query: Query) -> Any:
         store = need_v2()
@@ -871,6 +889,7 @@ def build_api(sources: Sources) -> Api:
         "/search": search,
         "/prompt": prompt,
         "/beliefs": beliefs,
+        "/beliefs/summary": belief_summary,
         "/beliefs/": belief_detail,
         "/affects": affects,
         "/affects/": affect_detail,
