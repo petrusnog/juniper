@@ -634,3 +634,18 @@ def test_records_of_the_same_millisecond_keep_the_order_they_happened(live: Acti
     assert [r["msg_params"]["count"] for r in rows] == list(range(40))
     newest, _ = live.search(Filters(), limit=100)
     assert [r["msg_params"]["count"] for r in newest] == list(range(39, -1, -1))
+
+
+def test_the_opinions_event_has_a_sentence_and_the_ids_of_what_was_shown() -> None:
+    built = entry(
+        "opinions",
+        shown=2,
+        relevant=1,
+        beliefs=[{"id": "b1", "statement": "x"}, {"id": "b2", "statement": "y"}],
+    )
+    assert (built.category, built.action) == ("memory", "memory.beliefs")
+    assert built.facts["belief_ids"] == ["b1", "b2"]
+    assert "2 opiniões" in i18n.render(built.key, built.params, "pt_BR")
+    assert "1 opinião" in i18n.render(
+        entry("opinions", shown=1, relevant=1).key, {"count": 1, "relevant": 1}, "pt_BR"
+    )

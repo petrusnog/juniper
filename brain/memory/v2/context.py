@@ -320,13 +320,16 @@ class V2Context:
         spent: int,
         record: bool = True,
     ) -> str | None:
-        hits: list[Belief] = []
+        scored: list[tuple[Belief, float, float]] = []
+        query = build_query(message, previous)
         if ready:  # while the embedding model loads there is no search, but no wait either
-            hits = await asyncio.to_thread(self._relevant, build_query(message, previous))
+            scored = await asyncio.to_thread(self._relevant_scored, query)
+        hits = [belief for belief, _, _ in scored]
         general = await asyncio.to_thread(self._general_view, {b.id for b in hits})
         if not hits and not general:
             return None
-        lines, kept = [], []
+        lines, kept, shown = [], [], []
+        measures = {belief.id: (score, weight) for belief, score, weight in scored}
         used = spent + estimate_tokens(f"{HEADER}\n{OPEN_TAG}\n{CLOSE_TAG}")
         for belief, general_view in [(b, False) for b in hits] + [(b, True) for b in general]:
             tag = ("(visão geral) " if general_view else "") + LAYER_TAGS.get(belief.about, "")
@@ -335,6 +338,7 @@ class V2Context:
                 break
             used += estimate_tokens(line)
             lines.append(line)
+            shown.append(self._audit_row(belief, general_view, measures.get(belief.id)))
             if not general_view:
                 kept.append(belief)  # only what touched the subject can be asked about
         if record and kept:
@@ -349,8 +353,33 @@ class V2Context:
                 "\nSe couber de forma natural, faça UMA pergunta curta para checar com ele a "
                 f"hipótese «{clean_text(ask.statement)}», sem insistir se ele desviar."
             )
-        event_log.log("opinions", shown=len(lines), asking=ask is not None)
+        if record:  # a preview (``juniper memory prompt``) is not a conversation: no audit
+            event_log.log(
+                "opinions",
+                shown=len(lines),
+                asking=ask is not None,
+                query=query,
+                relevant=len(hits),
+                general=len(general),
+                cut=len(hits) + len(general) - len(lines),  # left out by ``max_tokens``
+                beliefs=shown,
+            )
         return text
+
+    def _audit_row(
+        self, belief: Belief, general_view: bool, measure: tuple[float, float] | None
+    ) -> dict[str, Any]:
+        """One shown belief as the audit records it: what, how sure, and why it came."""
+        score, weight = measure or (None, None)
+        return {
+            "id": belief.id,
+            "statement": clean_text(belief.statement),
+            "words": self._book.words(belief),
+            "layer": belief.about,
+            "origin": "general" if general_view else "relevant",
+            "similarity": None if score is None else round(score, 3),
+            "weight": None if weight is None else round(weight, 3),
+        }
 
     def _touch(self, beliefs: list[Belief]) -> None:
         """The message touched these beliefs: their activation (and so their intensity) rises."""
@@ -369,6 +398,10 @@ class V2Context:
         return general
 
     def _relevant(self, query: str) -> list[Belief]:
+        return [belief for belief, _, _ in self._relevant_scored(query)]
+
+    def _relevant_scored(self, query: str) -> list[tuple[Belief, float, float]]:
+        """The beliefs that touch ``query``, best first, with (similarity, weight) of each."""
         if not query or self._embedder is None:
             return []
         vector = self._embedder.embed(query, "query")
@@ -390,7 +423,7 @@ class V2Context:
             )
             hits = [*hits, *(h for h in asking if all(h.item.id != x.item.id for x in hits))]
         ranked = sorted(hits, key=lambda h: (-weight(h), h.item.id))
-        return [h.item for h in ranked[:MAX_OPINIONS]]
+        return [(h.item, float(h.score), weight(h)) for h in ranked[:MAX_OPINIONS]]
 
     def _question_for(self, session: str, shown: list[Belief]) -> _Offer | None:
         """The hypothesis worth checking now, if any: once per conversation."""

@@ -206,6 +206,27 @@ async function list() {
 
 // --- one record --------------------------------------------------------------------------------
 
+// The beliefs put in the prompt for one message: what each said, how sure, and why it came.
+const ORIGINS = { relevant: "por relevância", general: "visão geral" };
+const LAYERS = { user: "sobre você", self: "sobre ela mesma", world: "sobre o mundo" };
+
+function activeBeliefs(raw) {
+  const shown = Array.isArray(raw.beliefs) ? raw.beliefs : [];
+  const rows = shown.map((b) => h("li", {},
+    h("a", { href: `#/crencas/${encodeURIComponent(b.id)}`, text: b.statement || b.id }), " ",
+    badge(b.words || "?", ""), " ",
+    h("span", { class: "muted small", text: [
+      ORIGINS[b.origin] || b.origin, LAYERS[b.layer] || b.layer,
+      b.similarity != null ? `similaridade ${b.similarity}` : null, b.weight != null ? `peso ${b.weight}` : null,
+    ].filter(Boolean).join(" · ") })));
+  const cut = Number(raw.cut || 0);
+  return card("Crenças ativadas nesta mensagem",
+    raw.query ? h("p", { class: "muted small", text: `Consulta: ${raw.query}` }) : null,
+    rows.length ? h("ul", { class: "plain" }, ...rows) : h("p", { class: "muted", text: "Nenhuma crença entrou no contexto." }),
+    cut > 0 ? h("p", { class: "muted small", text: `${cut} ficaram de fora pelo limite de tokens (memory.v2.max_tokens).` }) : null,
+    h("p", {}, h("a", { class: "button", href: "#/crencas", text: "Abrir as crenças" })));
+}
+
 async function detail(id) {
   const lang = new URLSearchParams(window.location.hash.split("?")[1] || "").get("lang") || "";
   const o = await api(`/activity/${encodeURIComponent(id)}`, { lang });
@@ -229,6 +250,7 @@ async function detail(id) {
     card("", h("p", {}, outcomeBadge(o.outcome)), h("p", { class: "said", text: o.summary }), list, links),
     card("Técnico (o evento do log, como foi gravado)", h("p", {}, copy), h("pre", { class: "block", text: technical })),
   ];
+  if (o.action === "memory.beliefs") sections.push(activeBeliefs(o.raw || {}));
   if (o.steps?.length > 1) sections.push(card("Passos desta mensagem", ...o.steps.map((s) => row(s))));
   return h("div", {}, h("p", {}, h("a", { href: "#/auditoria", text: "‹ Auditoria" })), h("h1", { text: "Registro" }), ...sections);
 }

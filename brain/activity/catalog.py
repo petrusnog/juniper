@@ -380,6 +380,21 @@ def memory_recall(f: Fields) -> Entry:
     )
 
 
+def opinions(f: Fields) -> Entry:
+    """The beliefs put in the prompt for this message (``memory.v2`` opinions block)."""
+    shown = int(f.get("shown") or 0)
+    return Entry(
+        "memory",
+        "memory.beliefs",
+        N_(
+            "Consulted {count} opinion for this message ({relevant} by relevance)",
+            "Consulted {count} opinions for this message ({relevant} by relevance)",
+        ),
+        {"count": shown, "relevant": int(f.get("relevant") or 0)},
+        facts={"belief_ids": [b.get("id") for b in f.get("beliefs") or [] if isinstance(b, dict)]},
+    )
+
+
 def leak_quarantined(_: Fields) -> Entry:
     return Entry(
         "leak",
@@ -624,6 +639,7 @@ _BY_EVENT: Final[dict[str, Callable[[Fields], Entry]]] = {
     "web_search_failover": web_failover,
     "tool_call": tool_call,
     "memory_recall": memory_recall,
+    "opinions": opinions,
     "leak_quarantined": leak_quarantined,
     "history_scrubbed": history_scrubbed,
     "error": error,
