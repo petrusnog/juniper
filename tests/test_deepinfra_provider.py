@@ -354,3 +354,28 @@ def test_provider_is_registered_and_not_compact() -> None:
 
     assert PROVIDERS["deepinfra"] is DeepInfraProvider
     assert DeepInfraProvider.compact_prompt is False
+
+
+@pytest.mark.parametrize("effort", [None, "none"])
+async def test_reasoning_effort_is_sent_only_when_configured(
+    monkeypatch: pytest.MonkeyPatch, effort: str | None
+) -> None:
+    from brain.config import settings
+
+    monkeypatch.setattr(settings.llm.deepinfra, "reasoning_effort", effort)
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if bodies[-1]["stream"]:
+            return sse(delta(content="oi"), FINISH, "[DONE]")
+        return httpx.Response(200, json=completion())
+
+    p = provider(handler)
+    await p.chat(MSGS)
+    await collect(p)
+    for body in bodies:
+        if effort is None:
+            assert "reasoning_effort" not in body  # default: the model decides
+        else:
+            assert body["reasoning_effort"] == effort

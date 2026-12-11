@@ -51,6 +51,7 @@ class DeepInfraProvider(LLMProvider):
     ) -> None:
         cfg = settings.llm.deepinfra
         self._model = model or cfg.model
+        self._reasoning_effort = cfg.reasoning_effort
         if api_key is None and settings.deepinfra_api_key is not None:
             api_key = settings.deepinfra_api_key.get_secret_value()
         self._api_key = api_key or None
@@ -193,6 +194,8 @@ class DeepInfraProvider(LLMProvider):
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if self._reasoning_effort:
+            payload["reasoning_effort"] = self._reasoning_effort
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
