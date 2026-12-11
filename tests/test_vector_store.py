@@ -45,8 +45,36 @@ def _get(doc: dict[str, Any], key: str) -> Any:
     return doc
 
 
+def _matches(doc: dict[str, Any], flt: dict[str, Any]) -> bool:
+    """Equality, plus the few operators the stores use: ``$or``, ``$in``, ``$gte``, ``$lte``."""
+    for key, condition in flt.items():
+        if key == "$or":
+            if not any(_matches(doc, sub) for sub in condition):
+                return False
+            continue
+        value = _get(doc, key)
+        if isinstance(condition, dict) and any(k.startswith("$") for k in condition):
+            for op, operand in condition.items():
+                if op == "$in":
+                    ok = value in operand
+                elif value is None:
+                    ok = False
+                elif op == "$gte":
+                    ok = value >= operand
+                elif op == "$lte":
+                    ok = value <= operand
+                else:
+                    raise NotImplementedError(op)
+                if not ok:
+                    return False
+        elif value != condition:
+            return False
+    return True
+
+
 class FakeCollection:
-    """The slice of the pymongo Collection API the store uses (equality filters, `$set`)."""
+    """The slice of the pymongo Collection API the store uses (equality filters, a few operators,
+    `$set`, and the projection that leaves a field out)."""
 
     def __init__(self) -> None:
         self.docs: dict[str, dict[str, Any]] = {}
@@ -63,9 +91,12 @@ class FakeCollection:
     def find_one(self, flt: dict[str, Any]) -> dict[str, Any] | None:
         return next(iter(self.find(flt)), None)
 
-    def find(self, flt: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        flt = flt or {}
-        return [dict(d) for d in self.docs.values() if all(_get(d, k) == v for k, v in flt.items())]
+    def find(
+        self, flt: dict[str, Any] | None = None, projection: dict[str, int] | None = None
+    ) -> list[dict[str, Any]]:
+        found = [dict(d) for d in self.docs.values() if _matches(d, flt or {})]
+        left_out = {k for k, v in (projection or {}).items() if v == 0}
+        return [{k: v for k, v in d.items() if k not in left_out} for d in found]
 
     def count_documents(self, flt: dict[str, Any]) -> int:
         return len(self.find(flt))

@@ -325,6 +325,30 @@ class MongoVectorStore:
                 continue  # a damaged document must not hide the good ones
         return sorted(found, key=lambda m: (m.created_at, m.id), reverse=True)
 
+    def list_changed_between(self, since: datetime, until: datetime) -> list[Memory]:
+        """The memories created or refined in ``[since, until]``, and the raw ones the refined
+        came from, **without their vectors** (the dashboard's dream page: reading every memory with
+        its 384 numbers on each request is what made it slow). A memory without ``embedding`` has an
+        empty one: do not search with these."""
+        between = {"$gte": since, "$lte": until}
+        no_vector = {"embedding": 0}
+        with self.connection.guard():
+            collection = self._memories()
+            # the refinement is a sub-document (`lembranca`): its date and its raw memory live there
+            changed = {"$or": [{"created_at": between}, {"lembranca.refinada_em": between}]}
+            docs = list(collection.find(changed, no_vector))
+            have = {d["_id"] for d in docs}
+            raw_ids = {(d.get("lembranca") or {}).get("refinada_de") for d in docs} - have - {None}
+            if raw_ids:
+                docs += list(collection.find({"_id": {"$in": sorted(raw_ids)}}, no_vector))
+        found: list[Memory] = []
+        for doc in docs:
+            try:
+                found.append(memory_from_doc(doc, vector=False))
+            except VectorStoreError:
+                continue  # a damaged document must not hide the good ones
+        return sorted(found, key=lambda m: (m.created_at, m.id), reverse=True)
+
     def search(
         self,
         vector: Sequence[float],
