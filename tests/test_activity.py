@@ -660,3 +660,19 @@ def test_an_opinions_miss_has_a_sentence_for_each_reason() -> None:
     for reason in ("warming", "no_beliefs", "no_vectors", "no_embedder"):
         built = entry("opinions", shown=0, reason=reason)
         assert i18n.render(built.key, built.params, "pt_BR").startswith("Nenhuma opinião")
+
+
+def test_an_opinions_event_cut_by_the_budget_is_a_warning_with_the_numbers() -> None:
+    built = entry(
+        "opinions",
+        shown=0,
+        reason="budget",
+        relevant=2,
+        spent=870,
+        max_tokens=900,
+        near=[{"id": "b1"}, {"id": "b2"}],
+    )
+    assert (built.outcome, built.severity) == ("partial", "warn")
+    text = i18n.render(built.key, built.params, "pt_BR")
+    assert "870 de 900" in text and "2 opiniões" in text
+    assert built.facts["belief_ids"] == ["b1", "b2"]

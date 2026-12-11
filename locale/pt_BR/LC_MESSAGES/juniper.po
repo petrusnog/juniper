@@ -429,3 +429,7 @@ msgstr "Nenhuma opinião para esta mensagem: não há modelo de embeddings"
 #: brain/activity/catalog.py
 msgid "No opinion reached this message (closest {best}, limit {limit})"
 msgstr "Nenhuma opinião chegou a esta mensagem (a mais próxima {best}, limite {limit})"
+
+#: brain/activity/catalog.py
+msgid "Found {count} relevant opinions but none fit: the other blocks used {spent} of {max_tokens} tokens"
+msgstr "Achei {count} opiniões relevantes, mas nenhuma coube: os outros blocos usaram {spent} de {max_tokens} tokens"

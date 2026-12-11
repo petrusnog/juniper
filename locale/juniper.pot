@@ -166,6 +166,10 @@ msgid "Forgot from your memory: {what}"
 msgstr ""
 
 #: brain/activity/catalog.py
+msgid "Found {count} relevant opinions but none fit: the other blocks used {spent} of {max_tokens} tokens"
+msgstr ""
+
+#: brain/activity/catalog.py
 msgid "Held back a Telegram message: too many in a row"
 msgstr ""
 
