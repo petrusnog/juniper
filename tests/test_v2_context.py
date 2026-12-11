@@ -526,3 +526,66 @@ async def test_a_preview_leaves_no_audit_record() -> None:
     data, _ = seeded(2)
     await context(data, relevance=0.1).preview(BROAD)
     assert _opinion_events() == []
+
+
+# --- the audit when nothing reached the prompt -------------------------------------------------
+
+
+async def test_a_miss_is_audited_with_the_limit_the_nearest_beliefs_and_the_coverage() -> None:
+    data, _ = seeded(3)
+    await context(data, relevance=0.99).context_for("zzz qqq www")  # nothing is that close
+
+    [event] = _opinion_events()
+    assert event["shown"] == 0 and event["reason"] == "no_match"
+    assert event["threshold"] == 0.99 and event["query"] == "zzz qqq www"
+    assert 1 <= len(event["near"]) <= 3
+    assert all(n["statement"] and n["similarity"] < 0.99 for n in event["near"])
+    assert event["coverage"]["held"] == 3 and event["coverage"]["with_vector"] == 3
+
+
+async def test_a_miss_says_when_the_embedding_model_was_still_loading() -> None:
+    data, _ = seeded(2)
+    inner = V1()
+    inner.ready = False
+    await context(data, inner=inner).context_for(MESSAGE)
+
+    [event] = _opinion_events()
+    assert event["reason"] == "warming" and event["near"] == []
+
+
+async def test_a_miss_says_when_she_holds_no_beliefs() -> None:
+    data = V2Data.over(InMemoryDocStore())
+    await context(data).context_for(MESSAGE)
+    [event] = _opinion_events()
+    assert event["reason"] == "no_beliefs" and event["coverage"]["held"] == 0
+
+
+async def test_beliefs_without_a_vector_of_the_current_model_are_counted_not_hidden() -> None:
+    data, made = seeded(3)
+    data.beliefs.update(made[0].id, embedding=[], embedding_model="")  # never embedded
+    data.beliefs.update(made[1].id, embedding_model="other-model")  # another model's vector
+    await context(data, relevance=0.99).context_for("zzz qqq www")
+
+    [event] = _opinion_events()
+    assert event["coverage"] == {
+        "model": event["coverage"]["model"],
+        "held": 3,
+        "with_vector": 1,
+        "without_vector": 1,
+        "other_model": 1,
+    }
+
+
+async def test_when_no_belief_can_be_compared_the_reason_says_so() -> None:
+    data, made = seeded(2)
+    for belief in made:
+        data.beliefs.update(belief.id, embedding=[], embedding_model="")
+    await context(data).context_for(MESSAGE)
+    [event] = _opinion_events()
+    assert event["reason"] == "no_vectors"
+
+
+async def test_a_preview_of_a_miss_is_not_audited_either() -> None:
+    data, _ = seeded(2)
+    await context(data, relevance=0.99).preview("zzz qqq www")
+    assert _opinion_events() == []

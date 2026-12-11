@@ -212,6 +212,26 @@ msgid "Moved {path}"
 msgstr ""
 
 #: brain/activity/catalog.py
+msgid "No opinion for this message: no belief has a vector of the current model"
+msgstr ""
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: she holds no beliefs yet"
+msgstr ""
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: the embedding model was still loading"
+msgstr ""
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: there is no embedding model"
+msgstr ""
+
+#: brain/activity/catalog.py
+msgid "No opinion reached this message (closest {best}, limit {limit})"
+msgstr ""
+
+#: brain/activity/catalog.py
 msgid "Opened the link {url}"
 msgstr ""
 

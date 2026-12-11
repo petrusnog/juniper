@@ -649,3 +649,14 @@ def test_the_opinions_event_has_a_sentence_and_the_ids_of_what_was_shown() -> No
     assert "1 opinião" in i18n.render(
         entry("opinions", shown=1, relevant=1).key, {"count": 1, "relevant": 1}, "pt_BR"
     )
+
+
+def test_an_opinions_miss_has_a_sentence_for_each_reason() -> None:
+    miss = entry(
+        "opinions", shown=0, reason="no_match", threshold=0.45, near=[{"similarity": 0.31}]
+    )
+    assert (miss.action, miss.facts["belief_ids"]) == ("memory.beliefs", [])
+    assert "0.31" in i18n.render(miss.key, miss.params, "pt_BR")
+    for reason in ("warming", "no_beliefs", "no_vectors", "no_embedder"):
+        built = entry("opinions", shown=0, reason=reason)
+        assert i18n.render(built.key, built.params, "pt_BR").startswith("Nenhuma opinião")

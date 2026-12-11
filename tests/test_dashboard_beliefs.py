@@ -243,3 +243,16 @@ async def test_the_audit_lists_the_ids_and_never_the_text(env: MemEnv) -> None:
     text = "".join(f.read_text() for f in event_log.directory.glob("*"))
     assert '"op": "beliefs_forget_many"' in text and one.id in text
     assert "Segredo-muito-pessoal" not in text
+
+
+async def test_the_summary_reports_how_many_beliefs_the_vector_search_can_see(
+    world: World,
+) -> None:
+    make(world, "Petrus gosta de jazz")
+    status, summary = await get(world, "/beliefs/summary")
+    assert status == 200
+    vectors = summary["vectors"]
+    assert (
+        vectors["held"]
+        == vectors["with_vector"] + vectors["without_vector"] + vectors["other_model"]
+    )

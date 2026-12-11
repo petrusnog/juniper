@@ -409,3 +409,23 @@ msgid "Consulted {count} opinion for this message ({relevant} by relevance)"
 msgid_plural "Consulted {count} opinions for this message ({relevant} by relevance)"
 msgstr[0] "Consultei {count} opinião para esta mensagem ({relevant} por relevância)"
 msgstr[1] "Consultei {count} opiniões para esta mensagem ({relevant} por relevância)"
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: no belief has a vector of the current model"
+msgstr "Nenhuma opinião para esta mensagem: nenhuma crença tem vetor do modelo atual"
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: she holds no beliefs yet"
+msgstr "Nenhuma opinião para esta mensagem: ela ainda não tem crenças"
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: the embedding model was still loading"
+msgstr "Nenhuma opinião para esta mensagem: o modelo de embeddings ainda estava carregando"
+
+#: brain/activity/catalog.py
+msgid "No opinion for this message: there is no embedding model"
+msgstr "Nenhuma opinião para esta mensagem: não há modelo de embeddings"
+
+#: brain/activity/catalog.py
+msgid "No opinion reached this message (closest {best}, limit {limit})"
+msgstr "Nenhuma opinião chegou a esta mensagem (a mais próxima {best}, limite {limit})"

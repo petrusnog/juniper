@@ -165,6 +165,7 @@ async function list() {
     const rule = summary.rule;
     append(clear(holder), [
       card("", tabs, categories, h("p", {}, search, " ", orderBox), filters,
+        summary.vectors ? h("p", { class: "muted small", text: `Busca por significado: ${summary.vectors.with_vector} de ${summary.vectors.held} crença(s) mantida(s) têm vetor do modelo atual${summary.vectors.without_vector ? `; ${summary.vectors.without_vector} sem vetor` : ""}${summary.vectors.other_model ? `; ${summary.vectors.other_model} de outro modelo` : ""}. As que não têm vetor nunca aparecem na conversa.` }) : null,
         h("p", { class: "muted small", text: `Superficial: intensidade até ${rule.max_intensity.toFixed(2)}, até ${rule.max_evidence} evidência(s) a favor e sem a sua confirmação.${layer.uncategorised ? ` ${layer.uncategorised} crença(s) desta camada ainda sem categoria.` : ""}` })),
       bulk, confirmBox, cards, pager]);
   }
