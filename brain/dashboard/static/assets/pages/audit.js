@@ -210,6 +210,20 @@ async function list() {
 const ORIGINS = { relevant: "por relevância", general: "visão geral" };
 const LAYERS = { user: "sobre você", self: "sobre ela mesma", world: "sobre o mundo" };
 
+const REASONS = {
+  no_match: "nenhuma crença chegou ao limite de similaridade",
+  warming: "o modelo de embeddings ainda estava carregando (não houve busca)",
+  no_beliefs: "ela ainda não tem crenças mantidas",
+  no_vectors: "há crenças, mas nenhuma tem vetor do modelo atual (a busca não consegue compará-las)",
+  no_embedder: "não há modelo de embeddings",
+  empty_query: "a mensagem não tinha texto para buscar",
+};
+
+function coverageLine(c) {
+  if (!c) return null;
+  return h("p", { class: "muted small", text: `Cobertura: ${c.held} crença(s) mantida(s) · ${c.with_vector} com vetor do modelo atual · ${c.without_vector} sem vetor · ${c.other_model} de outro modelo.` });
+}
+
 function activeBeliefs(raw) {
   const shown = Array.isArray(raw.beliefs) ? raw.beliefs : [];
   const rows = shown.map((b) => h("li", {},
@@ -220,10 +234,19 @@ function activeBeliefs(raw) {
       b.similarity != null ? `similaridade ${b.similarity}` : null, b.weight != null ? `peso ${b.weight}` : null,
     ].filter(Boolean).join(" · ") })));
   const cut = Number(raw.cut || 0);
-  return card("Crenças ativadas nesta mensagem",
+  const near = Array.isArray(raw.near) ? raw.near : [];
+  const nearRows = near.map((b) => h("li", {},
+    h("a", { href: `#/crencas/${encodeURIComponent(b.id)}`, text: b.statement || b.id }), " ",
+    h("span", { class: "muted small", text: `${LAYERS[b.layer] || b.layer || ""} · similaridade ${b.similarity}` })));
+  return card(shown.length ? "Crenças ativadas nesta mensagem" : "Nenhuma crença ativada nesta mensagem",
     raw.query ? h("p", { class: "muted small", text: `Consulta: ${raw.query}` }) : null,
-    rows.length ? h("ul", { class: "plain" }, ...rows) : h("p", { class: "muted", text: "Nenhuma crença entrou no contexto." }),
+    raw.reason ? h("p", { class: "said", text: `Por quê: ${REASONS[raw.reason] || raw.reason}.` }) : null,
+    raw.threshold != null ? h("p", { class: "muted small", text: `Limite de similaridade: ${raw.threshold}.` }) : null,
+    rows.length ? h("ul", { class: "plain" }, ...rows) : null,
+    nearRows.length ? h("p", { class: "muted small", text: "As mais próximas (abaixo do limite):" }) : null,
+    nearRows.length ? h("ul", { class: "plain" }, ...nearRows) : null,
     cut > 0 ? h("p", { class: "muted small", text: `${cut} ficaram de fora pelo limite de tokens (memory.v2.max_tokens).` }) : null,
+    coverageLine(raw.coverage),
     h("p", {}, h("a", { class: "button", href: "#/crencas", text: "Abrir as crenças" })));
 }
 

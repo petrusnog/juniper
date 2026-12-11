@@ -53,6 +53,8 @@ HEADER = (
     "tom da firmeza. Mude de opinião só diante de um argumento novo, nunca por insistência."
 )
 MAX_OPINIONS = 3
+# How many beliefs the audit lists as the closest ones when none reached the prompt.
+NEAR_MISSES = 3
 # How many nearby beliefs are ranked before the best MAX_OPINIONS are kept.
 CANDIDATES = 10
 # Intensity has not been filled in for old beliefs: they keep this share of the weight.
@@ -327,6 +329,8 @@ class V2Context:
         hits = [belief for belief, _, _ in scored]
         general = await asyncio.to_thread(self._general_view, {b.id for b in hits})
         if not hits and not general:
+            if record:
+                await asyncio.to_thread(self._log_miss, query, ready)
             return None
         lines, kept, shown = [], [], []
         measures = {belief.id: (score, weight) for belief, score, weight in scored}
@@ -362,9 +366,47 @@ class V2Context:
                 relevant=len(hits),
                 general=len(general),
                 cut=len(hits) + len(general) - len(lines),  # left out by ``max_tokens``
+                threshold=self._relevance,
                 beliefs=shown,
             )
         return text
+
+    def _log_miss(self, query: str, ready: bool) -> None:
+        """Nothing reached the prompt: say why, and how close the nearest beliefs came."""
+        coverage = self._book.coverage()
+        near: list[dict[str, Any]] = []
+        if self._embedder is None:
+            reason = "no_embedder"
+        elif not ready:
+            reason = "warming"  # the embedding model was still loading: no search was made
+        elif not coverage["held"]:
+            reason = "no_beliefs"
+        elif not coverage["with_vector"]:
+            reason = "no_vectors"  # beliefs exist, but none has a vector of the current model
+        else:
+            reason = "no_match" if query else "empty_query"
+            if query:
+                vector = self._embedder.embed(query, "query")
+                nearest = self._book.search(vector, top_k=NEAR_MISSES, threshold=-1.0)
+                near = [
+                    {
+                        "id": h.item.id,
+                        "statement": clean_text(h.item.statement),
+                        "layer": h.item.about,
+                        "similarity": round(float(h.score), 3),
+                    }
+                    for h in nearest
+                ]
+        event_log.log(
+            "opinions",
+            shown=0,
+            asking=False,
+            query=query,
+            reason=reason,
+            threshold=self._relevance,
+            near=near,
+            coverage=coverage,
+        )
 
     def _audit_row(
         self, belief: Belief, general_view: bool, measure: tuple[float, float] | None

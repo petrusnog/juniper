@@ -383,6 +383,27 @@ def memory_recall(f: Fields) -> Entry:
 def opinions(f: Fields) -> Entry:
     """The beliefs put in the prompt for this message (``memory.v2`` opinions block)."""
     shown = int(f.get("shown") or 0)
+    ids = [b.get("id") for b in f.get("beliefs") or [] if isinstance(b, dict)]
+    if shown == 0:
+        best = max((n.get("similarity", 0) for n in f.get("near") or []), default=None)
+        reasons = {
+            "warming": N_("No opinion for this message: the embedding model was still loading"),
+            "no_beliefs": N_("No opinion for this message: she holds no beliefs yet"),
+            "no_vectors": N_(
+                "No opinion for this message: no belief has a vector of the current model"
+            ),
+            "no_embedder": N_("No opinion for this message: there is no embedding model"),
+        }
+        key = reasons.get(str(f.get("reason")))
+        if key is not None:
+            return Entry("memory", "memory.beliefs", key, {}, facts={"belief_ids": []})
+        return Entry(
+            "memory",
+            "memory.beliefs",
+            N_("No opinion reached this message (closest {best}, limit {limit})"),
+            {"best": "-" if best is None else best, "limit": f.get("threshold")},
+            facts={"belief_ids": []},
+        )
     return Entry(
         "memory",
         "memory.beliefs",
@@ -391,7 +412,7 @@ def opinions(f: Fields) -> Entry:
             "Consulted {count} opinions for this message ({relevant} by relevance)",
         ),
         {"count": shown, "relevant": int(f.get("relevant") or 0)},
-        facts={"belief_ids": [b.get("id") for b in f.get("beliefs") or [] if isinstance(b, dict)]},
+        facts={"belief_ids": ids},
     )
 
 

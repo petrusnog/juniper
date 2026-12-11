@@ -294,6 +294,25 @@ class BeliefBook:
         """The beliefs she holds (active or revised), newest first."""
         return self.data.beliefs.list({"status": {"$in": list(HELD)}}, [("created_at", -1)])
 
+    def coverage(self) -> dict[str, Any]:
+        """How many held beliefs the vector search can see: those embedded by the current model.
+
+        A belief with no vector, or with one from another embedding model, is skipped by the search
+        without a word; this is the count that tells the difference between "nothing was close"
+        and "nothing could be compared"."""
+        held = self.held()
+        model = self.embedder.model_id if self.embedder is not None else None
+        usable = [b for b in held if b.embedding and (model is None or b.embedding_model == model)]
+        return {
+            "model": model,
+            "held": len(held),
+            "with_vector": len(usable),
+            "without_vector": sum(1 for b in held if not b.embedding),
+            "other_model": 0
+            if model is None
+            else sum(1 for b in held if b.embedding and b.embedding_model != model),
+        }
+
     def firmest(self, limit: int, about: str | None = None) -> list[Belief]:
         """The held beliefs she is surest about ("tenho bastante certeza"), firmest first,
         optionally of one layer (``user``, ``self``, ``world``...)."""

@@ -248,3 +248,10 @@ def test_the_audit_record_links_the_beliefs_it_activated() -> None:
     assert 'o.action === "memory.beliefs"' in source
     assert "#/crencas/${encodeURIComponent(b.id)}" in source
     assert "innerHTML" not in source  # the belief text is the person's: text nodes only
+
+
+def test_the_audit_card_and_the_beliefs_page_show_the_vector_coverage() -> None:
+    audit = (ASSETS / "pages" / "audit.js").read_text()
+    assert "raw.near" in audit and "REASONS" in audit and "coverageLine(raw.coverage)" in audit
+    beliefs = (ASSETS / "pages" / "beliefs.js").read_text()
+    assert "summary.vectors" in beliefs

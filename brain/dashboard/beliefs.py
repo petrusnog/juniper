@@ -99,6 +99,7 @@ def summary(data: V2Data, book: BeliefBook) -> dict[str, Any]:
         }
     return {
         "layers": layers,
+        "vectors": book.coverage(),  # how many beliefs the vector search can compare
         "rule": {
             "max_intensity": SUPERFICIAL_MAX_INTENSITY,
             "max_evidence": SUPERFICIAL_MAX_EVIDENCE,
