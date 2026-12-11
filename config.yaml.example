@@ -10,6 +10,7 @@ llm:
   deepinfra:
     model: deepseek-ai/DeepSeek-V4-Flash-0731   # precisa suportar tool calling
     timeout: 30
+    # reasoning_effort: none   # modelos que "pensam" por padrão (GLM-5.x): none desliga, mais rápido e barato
 
   groq:
     model: openai/gpt-oss-120b

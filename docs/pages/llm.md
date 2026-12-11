@@ -96,6 +96,7 @@ O LLM principal na nuvem ([ADR-009](../decisions/ADR-009.md)). API compatível c
 | Autenticação | `Authorization: Bearer <chave>` (`JUNIPER_DEEPINFRA_API_KEY`) |
 | Streaming | SSE: linhas `data: {...}` até `data: [DONE]` |
 | Tools | `tools` + `tool_choice: "auto"`; argumentos voltam como string JSON e viram `dict` |
+| Raciocínio | `llm.deepinfra.reasoning_effort` (`none`, `low`, `medium`, `high`) vai no corpo como `reasoning_effort`; vazio não envia nada. `none` desliga o "pensamento" de modelos que o trazem ligado (GLM-5.x): menos tempo e menos tokens de saída |
 | Saúde | `GET /models` (falso se não há chave) |
 | Modelo padrão | `deepseek-ai/DeepSeek-V4-Flash-0731` (precisa suportar tool calling) |
 

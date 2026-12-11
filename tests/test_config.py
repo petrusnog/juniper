@@ -255,3 +255,16 @@ def test_base_config_that_is_not_a_file_is_ignored(
     monkeypatch.setenv("JUNIPER_CONFIG_PATH", str(main))
     monkeypatch.setenv("JUNIPER_BASE_CONFIG_PATH", str(tmp_path / "pasta"))
     assert Settings(_env_file=None).agent.max_iterations == 7  # type: ignore[call-arg]
+
+
+def test_deepinfra_reasoning_effort_default_and_validation(
+    tmp_path: Path, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """reasoning_effort é opcional e só aceita none/low/medium/high."""
+    monkeypatch.chdir(tmp_path)
+    assert Settings(_env_file=None).llm.deepinfra.reasoning_effort is None  # type: ignore[call-arg]
+    monkeypatch.setenv("JUNIPER_LLM__DEEPINFRA__REASONING_EFFORT", "none")
+    assert Settings(_env_file=None).llm.deepinfra.reasoning_effort == "none"  # type: ignore[call-arg]
+    monkeypatch.setenv("JUNIPER_LLM__DEEPINFRA__REASONING_EFFORT", "extreme")
+    with pytest.raises(ValueError, match="reasoning_effort"):
+        Settings(_env_file=None)  # type: ignore[call-arg]

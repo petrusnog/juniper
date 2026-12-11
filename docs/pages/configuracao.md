@@ -52,6 +52,7 @@ Prefixo `JUNIPER_`, aninhamento com `__`: `JUNIPER_LLM__OLLAMA__URL` vale `llm.o
 | `llm.priority` | `[deepinfra, groq, ollama]` | Ordem do failover; só esses três são válidos. |
 | `llm.deepinfra.model` | `deepseek-ai/DeepSeek-V4-Flash-0731` | Modelo da DeepInfra (precisa suportar tool calling). |
 | `llm.deepinfra.timeout` | `30` | Segundos (1 a 600). |
+| `llm.deepinfra.reasoning_effort` | vazio | `none`, `low`, `medium` ou `high`. Vazio não envia nada (vale o padrão do modelo); `none` desliga o raciocínio de modelos que pensam por padrão (GLM-5.x), o que reduz tempo e tokens de saída. |
 | `llm.groq.model` | `openai/gpt-oss-20b` (o `config.yaml.example` usa `openai/gpt-oss-120b`) | Modelo da Groq. |
 | `llm.groq.timeout` | `30` | Segundos. |
 | `llm.groq.reasoning_effort` | vazio | `low`, `medium` ou `high` (só gpt-oss); `low` economiza tokens de raciocínio. |

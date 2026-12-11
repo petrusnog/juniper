@@ -41,6 +41,9 @@ class LLMDeepInfraSettings(BaseModel):
     # Modelo usado nos exemplos de tool calling da própria documentação da DeepInfra.
     model: str = "deepseek-ai/DeepSeek-V4-Flash-0731"
     timeout: int = Field(default=30, ge=1, le=600)
+    # Reasoning models (e.g. GLM-5.x) think by default: slower and billed as output.
+    # "none" turns thinking off. None = send nothing (the model's own default).
+    reasoning_effort: Literal["none", "low", "medium", "high"] | None = None
 
 
 class LLMGroqSettings(BaseModel):
