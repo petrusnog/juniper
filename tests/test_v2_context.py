@@ -589,3 +589,22 @@ async def test_a_preview_of_a_miss_is_not_audited_either() -> None:
     data, _ = seeded(2)
     await context(data, relevance=0.99).preview("zzz qqq www")
     assert _opinion_events() == []
+
+
+async def test_beliefs_found_but_cut_by_the_budget_are_audited_not_dropped_silently() -> None:
+    data, _ = seeded(3)
+    # the budget is spent before the opinions are served (a long persona, portraits...)
+    result = await context(data, config=quiet(max_tokens=100), relevance=0.1).context_for(BROAD)
+
+    assert OPEN_TAG not in (result.block or "")  # nothing fit: no block
+    [event] = _opinion_events()
+    assert event["shown"] == 0 and event["reason"] == "budget"
+    assert event["max_tokens"] == 100 and event["relevant"] >= 1
+    assert event["near"] and all(n["statement"] for n in event["near"])
+
+
+async def test_an_audit_with_beliefs_also_says_how_much_budget_was_spent() -> None:
+    data, _ = seeded(2)
+    await context(data, relevance=0.1).context_for(BROAD)
+    [event] = _opinion_events()
+    assert event["max_tokens"] == 900 and event["spent"] >= 0

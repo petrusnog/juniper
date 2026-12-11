@@ -394,6 +394,23 @@ def opinions(f: Fields) -> Entry:
             ),
             "no_embedder": N_("No opinion for this message: there is no embedding model"),
         }
+        if f.get("reason") == "budget":
+            return Entry(
+                "memory",
+                "memory.beliefs",
+                N_(
+                    "Found {count} relevant opinions but none fit: the other blocks used "
+                    "{spent} of {max_tokens} tokens"
+                ),
+                {
+                    "count": int(f.get("relevant") or 0),
+                    "spent": f.get("spent"),
+                    "max_tokens": f.get("max_tokens"),
+                },
+                outcome="partial",
+                severity="warn",
+                facts={"belief_ids": [n.get("id") for n in f.get("near") or []]},
+            )
         key = reasons.get(str(f.get("reason")))
         if key is not None:
             return Entry("memory", "memory.beliefs", key, {}, facts={"belief_ids": []})

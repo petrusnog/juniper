@@ -211,6 +211,7 @@ const ORIGINS = { relevant: "por relevância", general: "visão geral" };
 const LAYERS = { user: "sobre você", self: "sobre ela mesma", world: "sobre o mundo" };
 
 const REASONS = {
+  budget: "havia crenças relevantes, mas os outros blocos já gastaram o orçamento de tokens (memory.v2.max_tokens)",
   no_match: "nenhuma crença chegou ao limite de similaridade",
   warming: "o modelo de embeddings ainda estava carregando (não houve busca)",
   no_beliefs: "ela ainda não tem crenças mantidas",
@@ -241,6 +242,7 @@ function activeBeliefs(raw) {
   return card(shown.length ? "Crenças ativadas nesta mensagem" : "Nenhuma crença ativada nesta mensagem",
     raw.query ? h("p", { class: "muted small", text: `Consulta: ${raw.query}` }) : null,
     raw.reason ? h("p", { class: "said", text: `Por quê: ${REASONS[raw.reason] || raw.reason}.` }) : null,
+    raw.max_tokens != null ? h("p", { class: "muted small", text: `Orçamento: ${raw.spent ?? "?"} de ${raw.max_tokens} tokens já usados pelos outros blocos.` }) : null,
     raw.threshold != null ? h("p", { class: "muted small", text: `Limite de similaridade: ${raw.threshold}.` }) : null,
     rows.length ? h("ul", { class: "plain" }, ...rows) : null,
     nearRows.length ? h("p", { class: "muted small", text: "As mais próximas (abaixo do limite):" }) : null,

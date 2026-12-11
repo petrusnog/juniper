@@ -348,6 +348,20 @@ class V2Context:
         if record and kept:
             await asyncio.to_thread(self._touch, kept)
         if not lines:
+            if record:  # found, but the other blocks left no room: say so, never fail silently
+                event_log.log(
+                    "opinions",
+                    shown=0,
+                    asking=False,
+                    query=query,
+                    reason="budget",
+                    threshold=self._relevance,
+                    relevant=len(hits),
+                    general=len(general),
+                    spent=spent,
+                    max_tokens=self.config.max_tokens,
+                    near=[self._near_row(b, measures.get(b.id)) for b in hits],
+                )
             return None
         ask = self._question_for(session, kept)
         text = f"{HEADER}\n{OPEN_TAG}\n" + "\n".join(lines) + f"\n{CLOSE_TAG}"
@@ -367,6 +381,8 @@ class V2Context:
                 general=len(general),
                 cut=len(hits) + len(general) - len(lines),  # left out by ``max_tokens``
                 threshold=self._relevance,
+                spent=spent,
+                max_tokens=self.config.max_tokens,
                 beliefs=shown,
             )
         return text
@@ -388,15 +404,7 @@ class V2Context:
             if query:
                 vector = self._embedder.embed(query, "query")
                 nearest = self._book.search(vector, top_k=NEAR_MISSES, threshold=-1.0)
-                near = [
-                    {
-                        "id": h.item.id,
-                        "statement": clean_text(h.item.statement),
-                        "layer": h.item.about,
-                        "similarity": round(float(h.score), 3),
-                    }
-                    for h in nearest
-                ]
+                near = [self._near_row(h.item, (float(h.score), 0.0)) for h in nearest]
         event_log.log(
             "opinions",
             shown=0,
@@ -407,6 +415,16 @@ class V2Context:
             near=near,
             coverage=coverage,
         )
+
+    @staticmethod
+    def _near_row(belief: Belief, measure: tuple[float, float] | None) -> dict[str, Any]:
+        """A belief the audit lists without having shown it (nearest, or cut by the budget)."""
+        return {
+            "id": belief.id,
+            "statement": clean_text(belief.statement),
+            "layer": belief.about,
+            "similarity": None if measure is None else round(measure[0], 3),
+        }
 
     def _audit_row(
         self, belief: Belief, general_view: bool, measure: tuple[float, float] | None
