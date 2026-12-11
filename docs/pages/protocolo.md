@@ -180,6 +180,18 @@ Extensão compatível do [ADR-023](../decisions/ADR-023.md): uma sessão de voz 
 
 `voice.audio` e `voice.end` valem nos dois sentidos; as demais só na direção da tabela (a outra recebe `bad_request`). Base64 inválido ou `seq` fora do limite também é `bad_request`. Sem fone (`route` diferente de `headset`, ou ausente), o servidor ignora o microfone enquanto a Juniper fala (e por 1 s depois), e o app também não o envia nessa janela.
 
+### Notas de voz {#notas-de-voz}
+
+Para quem manda **um áudio inteiro** e espera **um áudio de volta** (o bot do Telegram), em vez de uma conversa ao vivo. Extensão compatível (sem mudar `protocol_version`); não exige `voice.start`, mas precisa de `voice.enabled` no servidor. O arquivo vai em base64, em Ogg/Opus, e cabe num quadro (`MAX_NOTE_B64_CHARS`, uns 3 min).
+
+| Direção | Tipo | Campos | Significado |
+|---|---|---|---|
+| cliente → servidor | `audio.send` | `id`, `data`, `encoding` (`ogg_opus`) | A nota de voz. O cérebro transcreve e abre um turno de chat comum (mesmas tools, memória e crenças). |
+| servidor → cliente | `audio.transcript` | `reply_to`, `text`, `original?` | O que foi entendido (`original` só se um termo do glossário foi corrigido). Chega antes do turno. |
+| servidor → cliente | `audio.reply` | `reply_to`, `turn_id?`, `text`, `data?`, `encoding`, `text_too` | O fim do pedido. `data`: a resposta falada. Sem `data` (voz fora do ar, orçamento esgotado, erro), só o `text`. `text_too`: a voz deixa algo de fora (link, código, o final cortado), então mostre o texto também. Sem `turn_id`: a nota não virou turno e `text` diz por quê ("não entendi", "não consegui ler o áudio"). |
+
+Entre `audio.transcript` e `audio.reply` vêm `chat.started`, `chat.token` e `chat.end` do turno, como sempre; o `audio.reply` sai **depois** do `chat.end`, porque a voz é feita com a resposta pronta. Recusas antes do turno chegam como `error` com `reply_to` igual ao `id` do `audio.send`: `voice_unavailable` (voz desligada) e `turn_in_progress` (a conversa ainda responde; a nota nem é transcrita). Detalhes: [Notas de voz](voz-audio.md#notas-de-voz).
+
 ## Diário de mensagens {#trace}
 
 | Direção | `type` | Campos |

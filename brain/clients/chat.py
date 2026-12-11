@@ -11,6 +11,7 @@ memória conclui o que já foi entregue.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import logging
 import re
@@ -54,6 +55,7 @@ from brain.tools.channel import (
 from brain.tools.registry import ToolRegistry
 from brain.tools.registry import registry as default_registry
 from brain.trace import message_trace, quote
+from brain.voice import note as voice_note
 
 if TYPE_CHECKING:
     from brain.memory.leak_audit import LeakAuditStore, LeakReportStore
@@ -110,6 +112,7 @@ class TurnRun:
     owner: Connection
     task: asyncio.Task[None] | None = None
     cancelled: bool = False
+    audio: bool = False  # the turn came from a voice note: the reply goes back as a voice note
     voice: VoiceSession | None = None  # set when the turn was started by a voice utterance
 
 
@@ -287,6 +290,9 @@ class ChatHandler:
             await conn.send(p.Registered(tools=accepted))
         elif isinstance(message, p.Result):
             self.executors.handle_result(conn, message)
+        elif isinstance(message, p.AudioSend):
+            # Decoding, transcribing and (later) speaking take seconds: off the receive loop.
+            conn.spawn(self._audio_send(conn, message))
         elif isinstance(message, p.VoiceStart):
             await self._voice_start(conn, message)
         elif isinstance(
@@ -474,7 +480,12 @@ class ChatHandler:
     # --- chat ---
 
     async def _chat_send(
-        self, conn: Connection, message: p.ChatSend, voice: VoiceSession | None = None
+        self,
+        conn: Connection,
+        message: p.ChatSend,
+        voice: VoiceSession | None = None,
+        *,
+        audio: bool = False,
     ) -> None:
         # Os passos deste turno vão para o message.log do cliente (se ele pediu). A tarefa do turno
         # é criada dentro do bloco e herda a ligação.
@@ -498,7 +509,7 @@ class ChatHandler:
                     p.Error.from_code("bad_request", NO_CONVERSATION_MESSAGE, message.id)
                 )
                 return
-            note = leak_command(message.text) if voice is None else None
+            note = leak_command(message.text) if voice is None and not audio else None
             if note is not None:  # `/vazou`: a command of the server, never a turn (T-167)
                 await self._leak_command(conn, conversation, message, note)
                 return
@@ -511,7 +522,11 @@ class ChatHandler:
                 await conn.send(p.Error.from_code("turn_in_progress", BUSY_MESSAGE, message.id))
                 return
             run = TurnRun(
-                turn_id=f"t-{secrets.token_hex(4)}", reply_to=message.id, owner=conn, voice=voice
+                turn_id=f"t-{secrets.token_hex(4)}",
+                reply_to=message.id,
+                owner=conn,
+                voice=voice,
+                audio=audio,
             )
             conversation.turn = run  # a partir daqui a conversa está ocupada
             message_trace.step(
@@ -640,14 +655,14 @@ class ChatHandler:
         playback = PlaybackFlag()
         channel = Channel(
             kind=run.owner.kind,
-            voice=run.voice is not None,
+            voice=run.voice is not None or run.audio,
             can_open=run.owner.kind in DEVICE_KINDS
             and self.executors.offers(run.owner, "open_url"),
             gateway=self.executors,
             playback=playback,
             spoken_budget=(
                 self._voice.reply_budget_chars
-                if run.voice is not None and self._voice is not None
+                if (run.voice is not None or run.audio) and self._voice is not None
                 else None
             ),
         )
@@ -686,6 +701,8 @@ class ChatHandler:
                 run,
                 p.ChatEnd(turn_id=run.turn_id, finish=finish, timing=self._timing(conversation)),
             )
+            if run.audio:
+                await self._deliver_note(conversation, run, reply, finish)
         finally:
             if run.voice is not None:
                 run.voice.turn_finished(run.turn_id, playback=playback.started)
@@ -720,6 +737,69 @@ class ChatHandler:
                 )
         if conversation.owner is None:  # o cliente caiu durante o turno
             self._retire(conversation)
+
+    # --- voice notes (the Telegram channel) ---
+
+    async def _audio_send(self, conn: Connection, message: p.AudioSend) -> None:
+        """A voice note becomes a normal chat turn; the reply goes back as a voice note.
+
+        Same agent, tools, memory and beliefs as a typed message: only the edges change (STT in,
+        TTS out). Expected failures answer in text (`audio.reply`), never as a dropped connection.
+        """
+        services = self._voice
+        if services is None:
+            await conn.send(p.Error.from_code("voice_unavailable", VOICE_OFF_MESSAGE, message.id))
+            return
+        conversation: Conversation | None = conn.state
+        if conversation is None:
+            await conn.send(p.Error.from_code("bad_request", NO_CONVERSATION_MESSAGE, message.id))
+            return
+        if conversation.busy:  # before paying for a transcription
+            await conn.send(p.Error.from_code("turn_in_progress", BUSY_MESSAGE, message.id))
+            return
+        heard = await voice_note.hear(services, message.audio())
+        event_log.log("voice", action="note_in", outcome=heard.outcome, chars=len(heard.text))
+        if heard.outcome != "ok":
+            await conn.send(p.AudioReply(reply_to=message.id, text=heard.message))
+            return
+        await conn.send(
+            p.AudioTranscript(reply_to=message.id, text=heard.text, original=heard.original)
+        )
+        text = heard.text[: p.MAX_CHAT_TEXT_CHARS]
+        await self._chat_send(conn, p.ChatSend(id=message.id, text=text), audio=True)
+
+    async def _deliver_note(
+        self, conversation: Conversation, run: TurnRun, reply: str, finish: p.FinishReason
+    ) -> None:
+        """Close a voice-note turn with `audio.reply`: the voice if it could be made, else text."""
+        text = reply.strip() if finish in ("ok", "max_iterations") else ""
+        spoken = voice_note.Spoken(None)
+        if text and self._voice is not None:
+            try:
+                spoken = await voice_note.speak(self._voice, text)
+            except Exception as exc:  # noqa: BLE001 - a bug in speaking must not lose the reply
+                event_log.log("error", where="voice.note.speak", type=type(exc).__name__)
+        data = base64.b64encode(spoken.audio).decode("ascii") if spoken.audio else None
+        if data is not None and len(data) > p.MAX_NOTE_B64_CHARS:  # does not fit a frame
+            data = None
+        event_log.log(
+            "voice",
+            action="note_out",
+            voice=data is not None,
+            text_too=spoken.text_too,
+            chars=len(text),
+        )
+        await self._deliver(
+            conversation,
+            run,
+            p.AudioReply(
+                reply_to=run.reply_to,
+                turn_id=run.turn_id,
+                text=text,
+                data=data,
+                text_too=spoken.text_too,
+            ),
+        )
 
     # --- voice (ADR-023) ---
 

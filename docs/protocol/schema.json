@@ -1,5 +1,135 @@
 {
   "$defs": {
+    "AudioReply": {
+      "description": "O fim de um `audio.send`: a resposta falada em `data` (Ogg/Opus) ou, sem voz, só `text`.\n\nChega depois do `chat.end` do turno (e também quando o áudio não virou turno: `turn_id`\nausente e `text` com o motivo). `text_too`: a voz deixa algo de fora (link, código, o\nfinal cortado), então o texto deve ser mostrado junto.",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "maxLength": 900000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data"
+        },
+        "encoding": {
+          "const": "ogg_opus",
+          "default": "ogg_opus",
+          "title": "Encoding",
+          "type": "string"
+        },
+        "reply_to": {
+          "title": "Reply To",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "text_too": {
+          "default": false,
+          "title": "Text Too",
+          "type": "boolean"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        },
+        "type": {
+          "const": "audio.reply",
+          "default": "audio.reply",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reply_to"
+      ],
+      "title": "AudioReply",
+      "type": "object"
+    },
+    "AudioSend": {
+      "description": "Uma nota de voz inteira (o Telegram): o cérebro transcreve, responde como num turno de chat\n(mesmas tools e memória) e devolve a resposta falada em `audio.reply`.",
+      "properties": {
+        "data": {
+          "maxLength": 900000,
+          "title": "Data",
+          "type": "string"
+        },
+        "encoding": {
+          "const": "ogg_opus",
+          "default": "ogg_opus",
+          "title": "Encoding",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "audio.send",
+          "default": "audio.send",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "data"
+      ],
+      "title": "AudioSend",
+      "type": "object"
+    },
+    "AudioTranscript": {
+      "description": "O que o cérebro entendeu da nota (`original` só quando trocou um termo do glossário).",
+      "properties": {
+        "original": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original"
+        },
+        "reply_to": {
+          "title": "Reply To",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "audio.transcript",
+          "default": "audio.transcript",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reply_to",
+        "text"
+      ],
+      "title": "AudioTranscript",
+      "type": "object"
+    },
     "ChatCancel": {
       "properties": {
         "turn_id": {
@@ -1962,6 +2092,9 @@
   },
   "discriminator": {
     "mapping": {
+      "audio.reply": "#/$defs/AudioReply",
+      "audio.send": "#/$defs/AudioSend",
+      "audio.transcript": "#/$defs/AudioTranscript",
       "chat.cancel": "#/$defs/ChatCancel",
       "chat.end": "#/$defs/ChatEnd",
       "chat.send": "#/$defs/ChatSend",
@@ -2134,6 +2267,9 @@
       "$ref": "#/$defs/VoiceEnd"
     },
     {
+      "$ref": "#/$defs/AudioSend"
+    },
+    {
       "$ref": "#/$defs/Welcome"
     },
     {
@@ -2195,6 +2331,12 @@
     },
     {
       "$ref": "#/$defs/VoiceFallback"
+    },
+    {
+      "$ref": "#/$defs/AudioTranscript"
+    },
+    {
+      "$ref": "#/$defs/AudioReply"
     }
   ],
   "title": "Juniper client-brain protocol",

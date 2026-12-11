@@ -1005,6 +1005,11 @@ class TelegramSettings(BaseModel):
     # Exigir `/login <client_id> <client_secret>` antes de conversar (ADR-027 §6). Desligado, o
     # bot usa a credencial do arquivo, como antes; a lista de IDs vale nos dois casos.
     require_login: bool = False
+    # Mensagens de voz: acima desta duração o bot nem baixa o áudio (cabe num quadro do protocolo
+    # até uns 3 min). O texto entendido volta ao chat antes da resposta (para você conferir a
+    # transcrição); `false` esconde. A voz em si é a de `voice.*` (precisa de `voice.enabled`).
+    voice_max_seconds: int = Field(default=180, ge=5, le=180)
+    show_transcript: bool = True
 
 
 class MetadocsSettings(BaseModel):

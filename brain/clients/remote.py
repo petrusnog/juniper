@@ -11,6 +11,7 @@ no servidor (ADR-010, ADR-012).
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import logging
 import random
@@ -81,6 +82,19 @@ class ChatResult:
     finish: p.FinishReason
     error: p.Error | None = None
     timing: dict[str, Any] | None = None
+
+
+@dataclass
+class AudioResult:
+    """The end of a voice note: the turn (as in `ChatResult`), what was heard and the reply."""
+
+    chat: ChatResult
+    transcript: p.AudioTranscript | None = None
+    reply: p.AudioReply | None = None
+
+
+AUDIO_REPLY_WAIT_SECONDS = 120.0
+"""After `chat.end`, how long to wait for the voice of the reply (the TTS runs after the turn)."""
 
 
 def backoff_delay(attempt: int, rng: random.Random | None = None) -> float:
@@ -310,7 +324,9 @@ class RemoteClient:
             self.detached = True
             if self._turn is not None:  # acorda o turno em espera: o fim dele não virá para cá
                 self._turn.put_nowait(message)
-        elif isinstance(message, p.ChatStarted | p.ChatToken | p.ChatEnd):
+        elif isinstance(
+            message, p.ChatStarted | p.ChatToken | p.ChatEnd | p.AudioTranscript | p.AudioReply
+        ):
             if self._turn is not None:
                 self._turn.put_nowait(message)
         elif isinstance(message, p.Error) and message.reply_to in self._pending:
@@ -463,6 +479,58 @@ class RemoteClient:
                         "depois do envio.",
                     )
                     return ChatResult(message.turn_id, message.finish, error, message.timing)
+        finally:
+            self._turn = None
+            self._turn_id = None
+
+    async def audio(self, data: bytes) -> AudioResult:
+        """Manda uma nota de voz (Ogg/Opus) e espera o fim do turno e a resposta falada.
+
+        `ConnectionLostError` se a conexão cair. Uma recusa antes do turno (`turn_in_progress`,
+        voz desligada) volta como `chat.error`; uma nota que não virou turno ("não entendi")
+        volta só com `reply.text`.
+        """
+        await self.wait_ready()
+        request_id = f"a-{secrets.token_hex(4)}"
+        self._turn = asyncio.Queue()
+        self._turn_id = None
+        self._cancel_requested = False
+        queue = self._turn
+        transcript: p.AudioTranscript | None = None
+        chat = ChatResult(None, "ok")
+        try:
+            await self._send(p.AudioSend(id=request_id, data=base64.b64encode(data).decode()))
+            ended = False
+            while True:
+                try:
+                    # after `chat.end` the voice is still being made: wait for it, but not forever
+                    message = await asyncio.wait_for(
+                        queue.get(), AUDIO_REPLY_WAIT_SECONDS if ended else None
+                    )
+                except TimeoutError:
+                    return AudioResult(chat, transcript)
+                if message is None:
+                    raise ConnectionLostError(UNAVAILABLE_MESSAGE)
+                if isinstance(message, p.AudioTranscript):
+                    transcript = message
+                elif isinstance(message, p.AudioReply):
+                    return AudioResult(chat, transcript, message)
+                elif isinstance(message, p.ChatStarted):
+                    self._turn_id = chat.turn_id = message.turn_id
+                    if self._cancel_requested:
+                        await self._send(p.ChatCancel(turn_id=message.turn_id))
+                elif isinstance(message, p.Trace):
+                    self._write_trace(message)
+                elif isinstance(message, p.SessionDetached):
+                    error = p.Error.from_code("bad_request", DETACHED_MESSAGE, request_id)
+                    return AudioResult(ChatResult(self._turn_id, "error", error), transcript)
+                elif isinstance(message, p.Error):
+                    chat.error = message
+                    if self._turn_id is None and message.reply_to == request_id:
+                        return AudioResult(ChatResult(None, "error", message), transcript)
+                elif isinstance(message, p.ChatEnd):
+                    chat.finish, chat.timing = message.finish, message.timing
+                    ended = True
         finally:
             self._turn = None
             self._turn_id = None

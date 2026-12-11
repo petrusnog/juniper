@@ -22,6 +22,10 @@ ENV PYTHONUNBUFFERED=1 \
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install -r requirements.txt
+# O ffmpeg converte as mensagens de voz (Ogg/Opus do Telegram <-> PCM da transcrição e da voz).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 
 # --- dev: o código chega por volume e o servidor reinicia quando ele muda -------------------------
 FROM base AS dev

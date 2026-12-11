@@ -66,9 +66,25 @@ O comando recusa subir sem o token. Com a lista vazia ele avisa que ninguém est
 | **Links** | As respostas saem **sem pré-visualização de link**: o Telegram não busca sozinho as URLs do texto (uma URL maliciosa vinda de um convite de calendário não vira um canal de vazamento sem clique). |
 | **Erros** | O servidor manda uma mensagem amigável em PT-BR; o detalhe técnico fica de fora. Se o servidor cai, o bot avisa e reconecta sozinho. |
 | **Queda no meio da resposta** | O turno termina no servidor; o bot recupera a resposta pelo histórico quando a conexão volta. |
-| **Mensagens encaminhadas, áudio, foto, arquivo** | Recebem um aviso ("só entendo texto") e não chegam ao cérebro. |
+| **Mensagem de voz** | Respondida em **voz**: veja [Mensagens de voz](#voz). |
+| **Mensagens encaminhadas, foto, arquivo, áudio de música** | Recebem um aviso ("só entendo texto e mensagens de voz") e não chegam ao cérebro. |
 
 Comandos: `/ajuda` (e `/start`) mostra a ajuda; `/novo` começa uma conversa nova; `/conversas` lista as conversas pelo título, `/renomear <título>` troca o da atual e `/retomar <número|id>` volta a uma da lista ([Título das conversas](titulos.md#comandos)); `/vazou [nota]` marca que uma resposta vazou instruções ou texto interno ([Auditoria de vazamentos](vazamentos.md#relato)): o servidor guarda as últimas 10 interações e o bot mostra a confirmação. Como o bot atende uma mensagem por vez, mande-o **depois** que a resposta terminar.
+
+## Mensagens de voz {#voz}
+
+Grave uma mensagem de voz no Telegram (segure o microfone) e a Juniper responde com uma mensagem de voz, como numa conversa de áudio no celular. É a mesma conversa do texto: as tools, a memória e as crenças funcionam do mesmo jeito, e você pode alternar entre escrever e falar. O desenho completo está em [Voz por áudio](voz-audio.md#notas-de-voz).
+
+```text
+sua voz ─► bot ─► cérebro: transcreve (STT) ─► turno de chat ─► voz da Juniper (TTS) ─► bot ─► você
+```
+
+- **Quem faz o quê:** o bot só baixa o arquivo e devolve o áudio; a transcrição, a conversa e a voz acontecem no **cérebro** (as chaves e o orçamento de voz ficam lá, nunca no contêiner do bot). A voz é a do celular (Chirp 3 HD, Leda).
+- **O que você vê:** "gravando áudio…" enquanto ela trabalha; o texto que ela entendeu (`🎤 ...`, para você conferir a transcrição; `telegram.show_transcript: false` esconde); e a resposta em voz. Links, código e o que passou do limite de fala (`voice.max_spoken_chars`) chegam também em texto, logo depois da voz.
+- **Se a voz falhar** (sem orçamento no mês, sem rede, áudio ilegível, voz desligada), a resposta vem em texto e a causa é dita em português, nunca um erro seco.
+- **Limites:** até `telegram.voice_max_seconds` (padrão e máximo 180 s); acima disso o bot avisa sem baixar o áudio. Uma mensagem por vez, como no texto. Conta no limite de mensagens por minuto.
+- **Requisitos no servidor:** `voice.enabled: true`, a chave da Groq (transcrição), a credencial do Google (voz) e o `ffmpeg` (já na imagem Docker; fora dela, `apt install ffmpeg`). Veja [Ligar a voz](voz-audio.md#ligar).
+- **Privacidade:** o áudio passa pelos servidores do Telegram, e o texto e a fala vão à Groq e ao Google como no app. O log do bot guarda só duração e desfecho.
 
 ## Limites e proteções {#protecoes}
 
@@ -89,7 +105,7 @@ Com **mais de um ID** na lista, todos compartilham a conversa mais recente e lee
 
 ## O que o bot não faz {#limites}
 
-- **Só conversa.** Memória (listar, buscar, exportar, apagar), perfil, `juniper tools` e o diário de mensagens **não** passam pelo Telegram. Assuntos sensíveis ficam no CLI e no desktop.
+- **Só conversa** (por texto ou por voz). Memória (listar, buscar, exportar, apagar), perfil, `juniper tools` e o diário de mensagens **não** passam pelo Telegram. Assuntos sensíveis ficam no CLI e no desktop.
 - **Nunca grava o texto** das mensagens em log nem em evento; só metadados (ID, tamanho, duração, resultado).
 - **Privacidade:** as mensagens passam pelos servidores do Telegram e não têm criptografia ponta a ponta (os chats secretos não existem para bots). O que a Juniper guarda no seu servidor continua só seu.
 
@@ -111,5 +127,5 @@ O bot escreve um sinal de vida a cada 15 s (`/tmp/telegram-health`). `juniper te
 - [Primeiros passos](primeiros-passos.md) (Ambiente Local): Tutorial completo do ambiente de desenvolvimento, do clone até a Juniper respondendo no terminal, no Telegram e no Android, com o código atualizando em tempo real.
 - [Onde conversar](produto-canais.md) (Produto): Os canais da Juniper (terminal, Telegram, app Android com texto e voz, painel web) e o que cada um faz de melhor.
 - [Servidor WebSocket](servidor.md) (Documentação Técnica): Como o cérebro atende os clientes no modo servidor: autenticação, handshake, conversas ligadas a conexões, turnos, executores, voz, saúde, tarefas diárias e desligamento.
-- [Voz por áudio](voz-audio.md) (Documentação Técnica): Falar com a Juniper e ouvi-la: Google Chirp 3 HD pelo cérebro, STT da Groq, trava de orçamento e as mensagens de áudio do protocolo.
+- [Voz por áudio](voz-audio.md) (Documentação Técnica): Falar com a Juniper e ouvi-la: Google Chirp 3 HD pelo cérebro, STT da Groq, trava de orçamento, as mensagens de áudio do protocolo e as notas de voz do Telegram.
 - [Clientes em produção](clientes-producao.md) (Produção): Como conectar ao cérebro em produção o terminal, o bot do Telegram, o app Android (gerar, instalar e configurar o APK) e o dashboard.

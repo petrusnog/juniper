@@ -168,9 +168,26 @@ Tudo acima foi verificado com **peças falsas** nas pontas (LLM, Google, Groq, Y
 
 O que ainda **não** foi verificado: o formato real das respostas do Google e da Groq, os limites gratuitos atuais da Groq (as fontes citam 20 requisições por minuto e 2.000 por dia, a confirmar no console) e o comportamento do cancelamento de eco em aparelhos reais.
 
+## Notas de voz: o Telegram {#notas-de-voz kind=módulo file=brain/voice/note.py}
+
+O app conversa ao vivo (VAD, interrupção, frases saindo enquanto o modelo escreve). Um app de mensagens manda **uma gravação** e espera **uma gravação** de volta, então ali cada ponta é um passo só ([Bot do Telegram](telegram.md#voz)):
+
+```text
+Telegram ──OGG/Opus──► bot ──audio.send──► cérebro: ffmpeg → STT (Groq, glossário, correção)
+                                           → turno de chat (tools, memória, crenças, o de sempre)
+Telegram ◄──voz────── bot ◄─audio.reply── cérebro: TTS (a mesma voz Leda e o mesmo orçamento) → ffmpeg → OGG/Opus
+```
+
+- **Mesmo turno do texto.** A transcrição vira um `chat.send` interno: agente, tools, confirmação, memória e crenças não sabem que veio de áudio. O canal só avisa o modelo de que a resposta será **ouvida** (a mesma nota de resposta curta da [voz ao vivo](#orcamento-fala), sem lista, link nem código).
+- **STT e TTS são os do celular:** mesmo `SpeechToText` (cooldown, alucinações do Whisper, glossário, pedido de repetição com confiança baixa) e mesmo `SpeechService` (Google Chirp 3 HD, trava de orçamento mensal). `voice.max_spoken_chars` também corta aqui, e o resto vai só em texto.
+- **O arquivo, em `ffmpeg`.** `brain/voice/codec.py` converte em processo filho, sem *shell*, com o demuxer forçado em Ogg, limite de tempo e de duração. A imagem Docker instala o `ffmpeg`; rodando fora dela, instale (`apt install ffmpeg`). Sem ele, a nota é respondida em texto ("o servidor não tem o ffmpeg").
+- **Falha é texto, nunca queda.** Áudio ilegível, só ruído, STT fora do ar, voz sem orçamento ou sem rede: o `audio.reply` vem sem `data`, com o texto. Se qualquer frase não puder ser falada, a nota inteira vai em texto (meia voz e meio texto é pior). Link, código e o final cortado pelo limite vão como texto **junto** da voz (`text_too`).
+- **Uma por vez.** Com a conversa ocupada, a nota é recusada (`turn_in_progress`) antes de gastar a transcrição.
+- **Privacidade:** o log guarda só tamanhos e desfechos (`note_in`, `note_out`), nunca o que foi dito.
+
 ## Mensagens {#protocolo}
 
-Extensão compatível do [protocolo](protocolo.md) (sem mudar `protocol_version`). O áudio vai em quadros de **texto** JSON com base64: `voice.start`, `voice.ready`, `voice.audio`, `voice.state`, `voice.transcript`, `voice.say`, `voice.fallback`, `voice.text`, `voice.interrupt`, `voice.end`; erros `voice_unavailable` e `voice_busy`. A lista completa e os campos estão no [ADR-023](../decisions/ADR-023.md#7-protocolo-extensao-compativel-do-adr-012).
+Extensão compatível do [protocolo](protocolo.md) (sem mudar `protocol_version`). O áudio vai em quadros de **texto** JSON com base64: `voice.start`, `voice.ready`, `voice.audio`, `voice.state`, `voice.transcript`, `voice.say`, `voice.fallback`, `voice.text`, `voice.interrupt`, `voice.end`; erros `voice_unavailable` e `voice_busy`. As notas de voz inteiras (`audio.send`, `audio.transcript`, `audio.reply`) estão em [Notas de voz](protocolo.md#notas-de-voz). A lista completa e os campos estão no [ADR-023](../decisions/ADR-023.md#7-protocolo-extensao-compativel-do-adr-012).
 
 ## Para saber mais {#para-saber-mais}
 

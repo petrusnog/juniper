@@ -805,6 +805,8 @@ def _run_bot(bot: Any, token: str, allowed: list[int]) -> None:
         rate_limit_per_minute=settings.telegram.rate_limit_per_minute,
         delete_after_hours=settings.telegram.delete_after_hours,
         require_login=settings.telegram.require_login,
+        voice_max_seconds=settings.telegram.voice_max_seconds,
+        show_transcript=settings.telegram.show_transcript,
     )
 
 

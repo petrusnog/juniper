@@ -567,7 +567,13 @@ def test_command_passes_the_token_and_the_allowlist_and_never_prints_the_token(
         (
             "123456:ABC-fake",
             [10, 20],
-            {"rate_limit_per_minute": 7, "delete_after_hours": 12.0, "require_login": False},
+            {
+                "rate_limit_per_minute": 7,
+                "delete_after_hours": 12.0,
+                "require_login": False,
+                "voice_max_seconds": 180,
+                "show_transcript": True,
+            },
         )
     ]
     assert "ABC-fake" not in result.output and "2 usuário(s)" in result.output

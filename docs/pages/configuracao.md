@@ -190,6 +190,8 @@ O bot do Telegram ([Telegram](telegram.md), [ADR-016](../decisions/ADR-016.md)).
 | `telegram.delete_after_hours` | `0` | Apagar a mensagem do usuário e a resposta do bot depois de N horas (de 0 a 48). `0` desliga. O Telegram só deixa o bot apagar mensagens com menos de 48 h, então o prazo efetivo é limitado a 47,5 h. O agendamento fica em memória: se o bot reiniciar, o que estava marcado **não** é apagado. |
 | `telegram.allowed_user_ids` | `[]` | IDs **numéricos** do Telegram de quem pode falar com o bot. **Lista vazia = ninguém** (nunca "todos"). Pelo ambiente: `JUNIPER_TELEGRAM__ALLOWED_USER_IDS=[123456789]`. |
 | `telegram.require_login` | `false` | Exige `/login <client_id> <client_secret>` antes de conversar; a mensagem é apagada e a sessão expira após 12 h de inatividade ([Usuários](usuarios.md#entrada)). |
+| `telegram.voice_max_seconds` | `180` | Duração máxima de uma mensagem de voz aceita no Telegram (5 a 180 s); acima disso o bot nem baixa o áudio ([Bot do Telegram](telegram.md#voz)). |
+| `telegram.show_transcript` | `true` | O bot mostra o texto que o cérebro entendeu da mensagem de voz antes da resposta; `false` esconde. |
 
 ## leak_audit {#leak-audit-config}
 

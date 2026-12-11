@@ -251,6 +251,34 @@ EXAMPLES: list[tuple[str, dict[str, Any]]] = [
     ("client", {"type": "voice.end", "reason": "client"}),
     ("server", {"type": "voice.end", "reason": "silence"}),
     ("server", {"type": "voice.end", "reason": "playback"}),
+    ("client", {"type": "audio.send", "id": "a-1", "data": "AAEC", "encoding": "ogg_opus"}),
+    ("server", {"type": "audio.transcript", "reply_to": "a-1", "text": "que horas são"}),
+    (
+        "server",
+        {"type": "audio.transcript", "reply_to": "a-1", "text": "Juniper", "original": "junipe"},
+    ),
+    (
+        "server",
+        {
+            "type": "audio.reply",
+            "reply_to": "a-1",
+            "text": "Não entendi.",
+            "encoding": "ogg_opus",
+            "text_too": False,
+        },
+    ),
+    (
+        "server",
+        {
+            "type": "audio.reply",
+            "reply_to": "a-1",
+            "turn_id": "t-1",
+            "text": "São três horas.",
+            "data": "AAEC",
+            "encoding": "ogg_opus",
+            "text_too": True,
+        },
+    ),
     (
         "client",
         {

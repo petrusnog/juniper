@@ -25,6 +25,7 @@ from brain.clients import conversations
 from brain.clients import protocol as p
 from brain.clients.remote import (
     UNAVAILABLE_MESSAGE,
+    AudioResult,
     ChatResult,
     ConnectionLostError,
     FatalConnectionError,
@@ -40,6 +41,10 @@ if TYPE_CHECKING:  # só para os tipos; o import real é tardio (a biblioteca é
 logger = logging.getLogger(__name__)
 
 TELEGRAM_MESSAGE_LIMIT: Final = 4096
+MAX_VOICE_BYTES: Final = (
+    600_000  # what fits one protocol frame once encoded (protocol.MAX_NOTE_B64)
+)
+DEFAULT_VOICE_MAX_SECONDS: Final = 180
 TYPING_INTERVAL_SECONDS: Final = 4.0
 CONNECT_WAIT_SECONDS: Final = 15.0
 RECOVER_WAIT_SECONDS: Final = 60.0
@@ -63,11 +68,14 @@ HELP_TEXT: Final = (
     "/retomar <número|id>: volta a uma conversa da lista\n"
     "/vazou [nota]: marca que uma resposta minha vazou instruções ou texto interno\n"
     "/ajuda: mostra esta mensagem\n\n"
-    "Por aqui só entendo texto. Quando uma ação muda algo (como criar um evento), eu pergunto "
+    "Pode escrever ou mandar uma mensagem de voz: se vier em áudio, eu respondo em áudio. "
+    "Quando uma ação muda algo (como criar um evento), eu pergunto "
     'antes e você responde "sim".'
 )
 BUSY_TEXT: Final = "Ainda estou respondendo à mensagem anterior. Espera eu terminar?"
-ONLY_TEXT: Final = "Por enquanto só entendo texto."
+ONLY_TEXT: Final = "Por enquanto só entendo texto e mensagens de voz."
+VOICE_TOO_LONG: Final = "Esse áudio é longo demais. Manda em partes menores?"
+VOICE_DOWNLOAD_FAILED: Final = "Não consegui baixar o seu áudio do Telegram. Manda de novo?"
 NO_FORWARDS: Final = "Não aceito mensagens encaminhadas. Escreva você mesmo o que precisa."
 UNKNOWN_COMMAND: Final = "Não conheço esse comando. Use /ajuda."
 NEW_CONVERSATION: Final = "Conversa nova. Pode falar."
@@ -101,6 +109,15 @@ TOO_LONG: Final = "Essa mensagem é grande demais. Manda em partes menores?"
 
 
 @dataclass(frozen=True)
+class VoiceNote:
+    """A voice message (Ogg/Opus) as the Telegram describes it; the bytes come from `Messenger`."""
+
+    file_id: str
+    duration: int  # seconds
+    size: int | None = None
+
+
+@dataclass(frozen=True)
 class Incoming:
     """Uma mensagem do Telegram, já sem nada da biblioteca."""
 
@@ -111,6 +128,7 @@ class Incoming:
     text: str | None
     forwarded: bool = False
     is_bot: bool = False
+    voice: VoiceNote | None = None
 
 
 class Messenger(Protocol):
@@ -119,6 +137,15 @@ class Messenger(Protocol):
 
     async def typing(self, chat_id: int) -> None:
         """Mostra "digitando…" no chat."""
+
+    async def recording(self, chat_id: int) -> None:
+        """Mostra "gravando áudio…" no chat."""
+
+    async def download_voice(self, file_id: str) -> bytes:
+        """Baixa uma mensagem de voz do Telegram."""
+
+    async def send_voice(self, chat_id: int, audio: bytes) -> int | None:
+        """Manda uma mensagem de voz (Ogg/Opus) e devolve o id da mensagem enviada."""
 
     async def delete_message(self, chat_id: int, message_id: int) -> None:
         """Apaga uma mensagem do chat (só as com menos de 48 h)."""
@@ -131,6 +158,7 @@ class BrainClient(Protocol):
 
     async def start(self, resume: p.Resume | None = None, wait: float = ...) -> p.Welcome: ...
     async def chat(self, text: str, on_token: Callable[[str], None]) -> ChatResult: ...
+    async def audio(self, data: bytes) -> AudioResult: ...
     async def request(self, frame: dict[str, Any], timeout: float = ...) -> p.ServerMessage: ...
     async def history(self) -> list[p.HistoryItem]: ...
     async def wait_ready(self, timeout: float = ...) -> None: ...
@@ -222,11 +250,15 @@ class TelegramBridge:
         rate_limit_per_minute: int = 20,
         delete_after_hours: float = 0.0,
         require_login: bool = False,
+        voice_max_seconds: int = DEFAULT_VOICE_MAX_SECONDS,
+        show_transcript: bool = True,
         login_idle_hours: float = LOGIN_IDLE_HOURS,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._require_login = require_login
+        self._voice_max_seconds = voice_max_seconds
+        self._show_transcript = show_transcript
         self._login_idle = login_idle_hours * 3600
         self._allowed = frozenset(allowed_user_ids)
         self._messenger = messenger
@@ -284,22 +316,27 @@ class TelegramBridge:
             user_id=msg.user_id,
             chars=len(msg.text or ""),
             forwarded=msg.forwarded,
+            voice=msg.voice is not None,
         )
         sent: list[int] = []
         token = self._sent_ids.set(sent)
         try:
             if msg.forwarded:
                 await self._say(msg.chat_id, NO_FORWARDS)
-            elif msg.text is None:
+            elif msg.text is None and msg.voice is None:
                 await self._say(msg.chat_id, ONLY_TEXT)
-            elif len(msg.text) > TELEGRAM_MESSAGE_LIMIT:
+            elif msg.text is not None and len(msg.text) > TELEGRAM_MESSAGE_LIMIT:
                 await self._say(msg.chat_id, TOO_LONG)
-            elif self._require_login and not await self._may_talk(msg.user_id, msg.text):
+            elif msg.voice is not None and self._voice_too_long(msg.voice):
+                await self._say(msg.chat_id, VOICE_TOO_LONG)
+            elif self._require_login and not await self._may_talk(msg.user_id, msg.text or ""):
                 await self._say(msg.chat_id, LOGIN_REQUIRED)
-            elif msg.text.startswith("/"):
+            elif msg.voice is not None:
+                await self._audio_turn(msg, msg.voice)
+            elif msg.text is not None and msg.text.startswith("/"):
                 await self._command(msg, msg.text)
             else:
-                await self._turn(msg, msg.text)
+                await self._turn(msg, msg.text or "")
         finally:
             self._sent_ids.reset(token)
         self._schedule_deletion(msg.chat_id, [msg.message_id, *sent])
@@ -464,6 +501,104 @@ class TelegramBridge:
             user.known_turns = 0
             await self._say(msg.chat_id, NEW_CONVERSATION)
 
+    # --- uma mensagem de voz ---
+
+    def _voice_too_long(self, voice: VoiceNote) -> bool:
+        return voice.duration > self._voice_max_seconds or (voice.size or 0) > MAX_VOICE_BYTES
+
+    async def _audio_turn(self, msg: Incoming, voice: VoiceNote) -> None:
+        """Uma mensagem de voz: o cérebro ouve (STT), responde como num turno de chat (mesmas tools
+        e memória) e devolve a resposta falada (TTS). O bot só leva e traz os arquivos."""
+        user = self._user(msg.user_id)
+        if user.lock.locked():  # um turno por vez, sem fila (ADR-016)
+            await self._say(msg.chat_id, BUSY_TEXT)
+            return
+        async with user.lock:
+            client = await self._connected(user, msg)
+            if client is None:
+                return
+            if not await self._reattach(client, user, msg):
+                return
+            try:
+                data = await self._messenger.download_voice(voice.file_id)
+            except Exception as exc:  # o Telegram pode recusar/cair: só o tipo vai ao log
+                event_log.log("telegram", action="error", where="download", type=type(exc).__name__)
+                await self._say(msg.chat_id, VOICE_DOWNLOAD_FAILED)
+                return
+            if len(data) > MAX_VOICE_BYTES:
+                await self._say(msg.chat_id, VOICE_TOO_LONG)
+                return
+            recording = asyncio.get_running_loop().create_task(
+                self._typing_loop(msg.chat_id, recording=True)
+            )
+            started = time.monotonic()
+            finish = "ok"
+            result: AudioResult | None = None
+            try:
+                result = await client.audio(data)
+                user.known_turns += result.chat.turn_id is not None
+                finish = result.chat.finish
+                text = self._audio_text(result)
+            except ConnectionLostError:
+                user.known_turns += 1
+                finish = "connection_lost"
+                await self._say(msg.chat_id, LOST_TEXT)
+                text = await self._recover(client, user.known_turns)
+            except ServerUnavailableError:
+                finish = "unavailable"
+                text = UNAVAILABLE_TEXT
+            except FatalConnectionError:
+                finish = "fatal"
+                text = AUTH_FAILED
+            finally:
+                recording.cancel()
+                await asyncio.gather(recording, return_exceptions=True)
+            reply = result.reply if result is not None else None
+            event_log.log(
+                "telegram",
+                action="turn",
+                user_id=msg.user_id,
+                finish=finish,
+                voice=True,
+                answered_by_voice=reply is not None and reply.data is not None,
+                duration_ms=round((time.monotonic() - started) * 1000),
+                reply_chars=len(text),
+            )
+            await self._answer_voice(msg, result, text)
+
+    @staticmethod
+    def _audio_text(result: AudioResult) -> str:
+        """The reply as text: used when there is no voice, or when the voice leaves things out."""
+        if result.chat.error is not None:
+            return _friendly(result.chat.error.message)
+        if result.reply is not None and result.reply.text.strip():
+            return result.reply.text.strip()
+        if result.chat.turn_id is None:  # the note never became a turn and nothing said why
+            return UNFINISHED
+        return EMPTY_REPLY if result.chat.finish != "error" else UNFINISHED
+
+    async def _answer_voice(self, msg: Incoming, result: AudioResult | None, text: str) -> None:
+        if result is not None and result.transcript is not None and self._show_transcript:
+            await self._say(msg.chat_id, f"🎤 {result.transcript.text}")
+        reply = result.reply if result is not None and result.chat.error is None else None
+        audio = reply.audio() if reply is not None else None
+        if audio is not None and await self._send_voice(msg.chat_id, audio):
+            if reply is not None and reply.text_too:
+                await self._say(msg.chat_id, text)  # links, code or what the voice cut off
+            return
+        await self._say(msg.chat_id, text)
+
+    async def _send_voice(self, chat_id: int, audio: bytes) -> bool:
+        sent = self._sent_ids.get()
+        try:
+            message_id = await self._messenger.send_voice(chat_id, audio)
+        except Exception as exc:  # o Telegram pode recusar/cair: o texto cobre
+            event_log.log("telegram", action="error", where="send_voice", type=type(exc).__name__)
+            return False
+        if sent is not None and message_id is not None:
+            sent.append(message_id)
+        return True
+
     # --- um turno ---
 
     async def _turn(self, msg: Incoming, text: str, *, counts: bool = True) -> None:
@@ -586,10 +721,13 @@ class TelegramBridge:
         user.known_turns = welcome.session.turns
         return client
 
-    async def _typing_loop(self, chat_id: int) -> None:
+    async def _typing_loop(self, chat_id: int, *, recording: bool = False) -> None:
         while True:
             with contextlib.suppress(Exception):
-                await self._messenger.typing(chat_id)
+                if recording:
+                    await self._messenger.recording(chat_id)
+                else:
+                    await self._messenger.typing(chat_id)
             await asyncio.sleep(self._typing_interval)
 
     async def _say(self, chat_id: int, text: str) -> None:
@@ -632,6 +770,11 @@ def incoming_from_update(update: Update) -> Incoming | None:
     message, user, chat = update.effective_message, update.effective_user, update.effective_chat
     if message is None or user is None or chat is None:
         return None
+    voice = None
+    if message.voice is not None:
+        duration = message.voice.duration
+        seconds = duration.total_seconds() if hasattr(duration, "total_seconds") else duration
+        voice = VoiceNote(message.voice.file_id, int(seconds or 0), message.voice.file_size)
     return Incoming(
         user_id=user.id,
         chat_id=chat.id,
@@ -640,6 +783,7 @@ def incoming_from_update(update: Update) -> Incoming | None:
         text=message.text,
         forwarded=message.forward_origin is not None,
         is_bot=bool(user.is_bot),
+        voice=voice,
     )
 
 
@@ -661,6 +805,17 @@ class PTBMessenger:
 
     async def typing(self, chat_id: int) -> None:
         await self._bot.send_chat_action(chat_id=chat_id, action="typing")
+
+    async def recording(self, chat_id: int) -> None:
+        await self._bot.send_chat_action(chat_id=chat_id, action="record_voice")
+
+    async def download_voice(self, file_id: str) -> bytes:
+        file = await self._bot.get_file(file_id)
+        return bytes(await file.download_as_bytearray())
+
+    async def send_voice(self, chat_id: int, audio: bytes) -> int | None:
+        sent = await self._bot.send_voice(chat_id=chat_id, voice=audio)
+        return int(sent.message_id)
 
     async def delete_message(self, chat_id: int, message_id: int) -> None:
         await self._bot.delete_message(chat_id=chat_id, message_id=message_id)
@@ -725,6 +880,8 @@ def run_bot(
     rate_limit_per_minute: int = 20,
     delete_after_hours: float = 0.0,
     require_login: bool = False,
+    voice_max_seconds: int = DEFAULT_VOICE_MAX_SECONDS,
+    show_transcript: bool = True,
 ) -> None:
     """Sobe o bot (long polling) e só volta quando ele é parado (SIGINT/SIGTERM)."""
     from telegram import Update
@@ -742,6 +899,8 @@ def run_bot(
             rate_limit_per_minute=rate_limit_per_minute,
             delete_after_hours=delete_after_hours,
             require_login=require_login,
+            voice_max_seconds=voice_max_seconds,
+            show_transcript=show_transcript,
         )
         app.bot_data["bridge"] = bridge
         app.bot_data["heartbeat"] = asyncio.get_running_loop().create_task(_heartbeat())

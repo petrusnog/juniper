@@ -33,6 +33,10 @@ MAX_MESSAGE_BYTES: Final = 1024 * 1024
 MAX_CHAT_TEXT_CHARS: Final = 32_000
 MAX_AUDIO_B64_CHARS: Final = 200_000
 """Um quadro de `voice.audio`: até ~150 KB de PCM (uns 5 s a 16 kHz); o app manda de 20 a 100 ms."""
+MAX_NOTE_B64_CHARS: Final = 900_000
+"""Uma nota de voz inteira (`audio.send`, `audio.reply`): ~675 KB de Ogg/Opus, o que cabe num
+quadro de 1 MiB (uns 3 min do Telegram). Mais que isso o cliente nem manda e o servidor responde
+em texto."""
 
 # ---------------------------------------------------------------------------------------------
 # Códigos de erro e de fechamento
@@ -698,6 +702,61 @@ class VoiceEnd(_Message):
 # Uniões e (de)serialização
 # ---------------------------------------------------------------------------------------------
 
+AudioEncoding = Literal["ogg_opus"]
+
+
+class AudioSend(_Message):
+    """Uma nota de voz inteira (o Telegram): o cérebro transcreve, responde como num turno de chat
+    (mesmas tools e memória) e devolve a resposta falada em `audio.reply`."""
+
+    type: Literal["audio.send"] = "audio.send"
+    id: str
+    data: str = Field(max_length=MAX_NOTE_B64_CHARS)
+    encoding: AudioEncoding = "ogg_opus"
+
+    @model_validator(mode="after")
+    def _valid_data(self) -> AudioSend:
+        _check_base64(self.data)
+        return self
+
+    def audio(self) -> bytes:
+        return base64.b64decode(self.data)
+
+
+class AudioTranscript(_Message):
+    """O que o cérebro entendeu da nota (`original` só quando trocou um termo do glossário)."""
+
+    type: Literal["audio.transcript"] = "audio.transcript"
+    reply_to: str
+    text: str
+    original: str | None = None
+
+
+class AudioReply(_Message):
+    """O fim de um `audio.send`: a resposta falada em `data` (Ogg/Opus) ou, sem voz, só `text`.
+
+    Chega depois do `chat.end` do turno (e também quando o áudio não virou turno: `turn_id`
+    ausente e `text` com o motivo). `text_too`: a voz deixa algo de fora (link, código, o
+    final cortado), então o texto deve ser mostrado junto."""
+
+    type: Literal["audio.reply"] = "audio.reply"
+    reply_to: str
+    text: str = ""
+    turn_id: str | None = None
+    data: str | None = Field(default=None, max_length=MAX_NOTE_B64_CHARS)
+    encoding: AudioEncoding = "ogg_opus"
+    text_too: bool = False
+
+    @model_validator(mode="after")
+    def _valid_data(self) -> AudioReply:
+        if self.data is not None:
+            _check_base64(self.data)
+        return self
+
+    def audio(self) -> bytes | None:
+        return base64.b64decode(self.data) if self.data else None
+
+
 ClientMessage = (
     Hello
     | Pong
@@ -718,6 +777,7 @@ ClientMessage = (
     | VoiceRoute
     | VoicePlayback
     | VoiceEnd
+    | AudioSend
 )
 ServerMessage = (
     Welcome
@@ -743,6 +803,8 @@ ServerMessage = (
     | VoiceSay
     | VoiceFallback
     | VoiceEnd
+    | AudioTranscript
+    | AudioReply
 )
 Message = Annotated[ClientMessage | ServerMessage, Field(discriminator="type")]
 """Todas as mensagens, discriminadas por `type` (e `memory.request` também por `op`)."""
@@ -770,6 +832,7 @@ _CLIENT_TYPES: Final = frozenset(
         "voice.route",
         "voice.playback",
         "voice.end",
+        "audio.send",
     }
 )
 _SERVER_TYPES: Final = frozenset(
@@ -797,6 +860,8 @@ _SERVER_TYPES: Final = frozenset(
         "voice.say",
         "voice.fallback",
         "voice.end",
+        "audio.transcript",
+        "audio.reply",
     }
 )
 
