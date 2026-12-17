@@ -110,6 +110,7 @@ cd mobile && npm test && npm run typecheck && npx eslint .
 
 ## Para saber mais {#para-saber-mais}
 
+- [ADR-040](../decisions/ADR-040.md) (Decisões): proposta do despertador «Good Morning, Juniper» no app (alarme no aparelho, pacote preparado pelo cérebro, bloco da manhã); ainda sem código.
 - [Título das conversas](titulos.md) (Documentação Técnica): Como cada conversa ganha um título, onde ele aparece em cada cliente e os comandos /conversas, /renomear e /retomar.
 - [App desktop](desktop.md) (Documentação Técnica): O app desktop da Juniper (Electron, Windows): conexão e login, chat de texto, executor open_url e as tools de arquivo, com a fronteira de plataforma e as proteções de caminho.
 - [API HTTP](api-http.md) (Referência): As rotas HTTP do cérebro: a saúde do servidor, o download do app Android e a API de leitura do dashboard, com autenticação, paginação, filtros e códigos de resposta.
