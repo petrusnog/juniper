@@ -10,6 +10,7 @@ from brain.memory.session import FileSessionStore, SessionStore
 
 if TYPE_CHECKING:
     from brain.memory.activity import ActivityStore
+    from brain.memory.alarms import AlarmStore
     from brain.memory.issues import IssueStore
     from brain.memory.leak_audit import LeakAuditStore, LeakReportStore
 
@@ -84,6 +85,19 @@ def open_issue_store(store: SessionStore) -> IssueStore | None:
     from brain.memory.issues import IssueStore
 
     return IssueStore(connection)
+
+
+def open_alarm_store(store: SessionStore) -> AlarmStore | None:
+    """Where the wake-up alarms go (ADR-040): MongoDB, on the session store's connection.
+
+    None when the conversations are in files: the alarm tools are then not offered at all.
+    """
+    connection = getattr(store, "connection", None)
+    if connection is None:
+        return None
+    from brain.memory.alarms import AlarmStore
+
+    return AlarmStore(connection)
 
 
 def open_leak_reports(store: SessionStore) -> LeakReportStore | None:

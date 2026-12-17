@@ -56,6 +56,7 @@ from brain.tools.registry import registry as default_registry
 from brain.trace import message_trace, quote
 
 if TYPE_CHECKING:
+    from brain.memory.alarms import AlarmStore
     from brain.memory.leak_audit import LeakAuditStore, LeakReportStore
     from brain.memory.v2.context import V2Context
     from brain.voice.services import VoiceServices
@@ -208,8 +209,12 @@ class ChatHandler:
         leak_sink: Callable[[dict[str, Any]], Any] | None = None,
         leak_reports: LeakReportStore | None = None,
         leak_audit: LeakAuditStore | None = None,
+        alarms: AlarmStore | None = None,
     ) -> None:
         self._store = store
+        # The wake-up alarms (ADR-040) and the open connections of devices that fire them.
+        self._alarms = alarms
+        self._alarm_conns: set[Connection] = set()
         # Where `/vazou` reports go (T-167), and the audit records they point at; None = no MongoDB.
         self._reports = leak_reports
         self._audit = leak_audit
@@ -258,6 +263,8 @@ class ChatHandler:
                 event_log.log("error", where="chat.resume", type=type(exc).__name__)
         resumed = conversation is not None
         conversation = conversation or self._new_conversation()
+        if conn.capabilities.get("alarm"):
+            self._alarm_conns.add(conn)
         await self._attach(conn, conversation)
         return p.WelcomeSession(
             id=conversation.id, resumed=resumed, turns=count_turns(conversation.agent.session)
@@ -301,6 +308,11 @@ class ChatHandler:
             ),
         ):
             await self._voice_message(conn, message)
+        elif isinstance(message, p.AlarmSync):
+            await self._alarm_sync(conn)
+        elif isinstance(message, p.AlarmDismissed):
+            # The morning block answers this (T-254); until then it is only recorded.
+            event_log.log("alarm", action="dismissed", alarm=message.alarm_id[:8])
         elif message.type == "memory.request":
             # Pode demorar (o 1º uso carrega o modelo de embeddings): não trava o heartbeat.
             conn.spawn(self._memory_request(conn, message))
@@ -311,11 +323,53 @@ class ChatHandler:
             )
 
     async def close(self, conn: Connection) -> None:
+        self._alarm_conns.discard(conn)
         self.executors.unregister(conn)
         session = self._voices.pop(conn.id, None)
         if session is not None:
             await session.end("server", notify=False)
         await self._release(conn)
+
+    # --- despertador (ADR-040) ---
+
+    async def _schedule_for(self, owner_id: str | None) -> p.AlarmSchedule:
+        """All of the owner's alarms; an unreachable store is an empty schedule, not an error."""
+        from brain.memory.alarms import public
+
+        found: list[dict[str, Any]] = []
+        if self._alarms is not None:
+            try:
+                found = await asyncio.to_thread(self._alarms.list, owner_id)
+            except MemoryUnavailableError as exc:
+                event_log.log("error", where="chat.alarm_schedule", type=type(exc).__name__)
+        return p.AlarmSchedule(
+            timezone=settings.agent.timezone,
+            alarms=[p.AlarmInfo(**public(alarm)) for alarm in found],
+        )
+
+    async def _alarm_sync(self, conn: Connection) -> None:
+        """The device asks for its schedule (on connect and after a restart)."""
+        if not conn.capabilities.get("alarm"):
+            await conn.send(
+                p.Error.from_code("bad_request", "Este aparelho não anunciou a capacidade alarm.")
+            )
+            return
+        self._alarm_conns.add(conn)
+        owner = conn.principal.user_id if conn.principal else None
+        await conn.send(await self._schedule_for(owner))
+
+    async def notify_alarms(self, owner_id: str | None) -> None:
+        """The schedule changed: push it to every open device of that owner that fires alarms."""
+        targets = [
+            c
+            for c in list(self._alarm_conns)
+            if (c.principal.user_id if c.principal else None) == owner_id
+        ]
+        if not targets:
+            return
+        schedule = await self._schedule_for(owner_id)
+        for conn in targets:
+            await conn.send(schedule)
 
     async def warm_up(self, retry_seconds: float = 30.0) -> None:
         """Deixa o modelo de embeddings pronto (baixa na primeira vez). Roda em segundo plano.
@@ -1004,12 +1058,14 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     from brain.memory.stores import (
         close_session_store,
         open_activity,
+        open_alarm_store,
         open_issue_store,
         open_leak_audit,
         open_leak_reports,
         open_session_store,
     )
     from brain.memory.v2 import open_v2_runtime
+    from brain.tools import alarms as alarm_tools
     from brain.tools import glossary as glossary_tools
     from brain.tools import issues as issue_tools
     from brain.tools import memory as memory_tools
@@ -1044,6 +1100,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     memory_tools.bind(memory)
     issue_store = open_issue_store(store)
     issue_tools.bind(issue_store)
+    alarm_store = open_alarm_store(store)
     # Memória V2: the durable transcript the nightly pass reads (None when the V2 is off).
     v2 = open_v2_runtime(memory.embedder if memory is not None else None, memory_llm)
     voice_services = open_voice_services() if settings.voice.enabled else None
@@ -1070,7 +1127,9 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         leak_sink=leak_audit.add if leak_audit is not None else None,
         leak_reports=open_leak_reports(store),
         leak_audit=leak_audit,
+        alarms=alarm_store,
     )
+    alarm_tools.bind(alarm_store, handler.notify_alarms)
     from brain.dashboard.sources import Sources
 
     handler.sources = Sources(
@@ -1100,6 +1159,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
             v2.close()
         memory_tools.bind(None)
         issue_tools.bind(None)
+        alarm_tools.bind(None)
         glossary_tools.bind(None)
         await music_tools.close()
         await web_tools.close()

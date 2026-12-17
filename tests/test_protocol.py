@@ -248,6 +248,37 @@ EXAMPLES: list[tuple[str, dict[str, Any]]] = [
     ("client", {"type": "voice.route", "route": "headset"}),
     ("client", {"type": "voice.playback", "state": "started"}),
     ("client", {"type": "voice.playback", "state": "finished"}),
+    ("client", {"type": "alarm.sync"}),
+    ("client", {"type": "alarm.sync", "location": {"city": "Recife", "latitude": -8.0}}),
+    ("client", {"type": "alarm.dismissed", "alarm_id": "a1b2c3"}),
+    (
+        "server",
+        {
+            "type": "alarm.schedule",
+            "timezone": "America/Sao_Paulo",
+            "alarms": [
+                {"id": "a1", "time": "07:00", "days": [0, 1], "label": "x", "enabled": True}
+            ],
+        },
+    ),
+    (
+        "server",
+        {
+            "type": "alarm.pack",
+            "alarm_id": "a1",
+            "track": {"video_id": "v1", "title": "Oceano", "artist": "Djavan", "url": "https://x"},
+            "phrases": ["Bom dia, Petrus!"],
+            "expires_at": "2026-12-18T09:00:00-03:00",
+        },
+    ),
+    (
+        "server",
+        {
+            "type": "alarm.briefing",
+            "alarm_id": "a1",
+            "topics": [{"id": "greeting", "title": "Saudação", "text": "Bom dia!", "ok": True}],
+        },
+    ),
     ("client", {"type": "voice.end", "reason": "client"}),
     ("server", {"type": "voice.end", "reason": "silence"}),
     ("server", {"type": "voice.end", "reason": "playback"}),

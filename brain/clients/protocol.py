@@ -695,6 +695,83 @@ class VoiceEnd(_Message):
 
 
 # ---------------------------------------------------------------------------------------------
+# Despertador (ADR-040)
+# ---------------------------------------------------------------------------------------------
+
+
+class AlarmInfo(_Message):
+    """Um alarme: o cérebro guarda a recorrência, o aparelho dispara."""
+
+    id: str
+    time: str  # HH:MM, no fuso de `AlarmSchedule.timezone`
+    days: list[int] = Field(default_factory=list)  # 0 segunda … 6 domingo; vazio = uma vez
+    label: str = ""
+    enabled: bool = True
+
+
+class AlarmSchedule(_Message):
+    """Todos os alarmes do dono; o aparelho reagenda tudo ao receber (não é um delta)."""
+
+    type: Literal["alarm.schedule"] = "alarm.schedule"
+    timezone: str
+    alarms: list[AlarmInfo] = Field(default_factory=list)
+
+
+class AlarmTrack(_Message):
+    video_id: str
+    title: str
+    artist: str = ""
+    url: str
+
+
+class AlarmPack(_Message):
+    """O que o aparelho toca e fala no disparo de um alarme, preparado antes pelo cérebro."""
+
+    type: Literal["alarm.pack"] = "alarm.pack"
+    alarm_id: str
+    track: AlarmTrack | None = None
+    phrases: list[str] = Field(default_factory=list)
+    expires_at: str  # ISO 8601
+
+
+class AlarmLocation(_Message):
+    """Posição grosseira do aparelho; nunca gravada na memória nem no log."""
+
+    city: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class AlarmSync(_Message):
+    """O aparelho pede o agendamento (e os pacotes pendentes) e informa onde está."""
+
+    type: Literal["alarm.sync"] = "alarm.sync"
+    location: AlarmLocation | None = None
+
+
+class AlarmDismissed(_Message):
+    """O alarme foi desligado; o cérebro responde com o bloco da manhã."""
+
+    type: Literal["alarm.dismissed"] = "alarm.dismissed"
+    alarm_id: str
+
+
+class BriefingTopicResult(_Message):
+    id: str
+    title: str
+    text: str
+    ok: bool = True
+
+
+class AlarmBriefing(_Message):
+    """O bloco da manhã: os tópicos em ordem, para falar e exibir."""
+
+    type: Literal["alarm.briefing"] = "alarm.briefing"
+    alarm_id: str
+    topics: list[BriefingTopicResult] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------------------------
 # Uniões e (de)serialização
 # ---------------------------------------------------------------------------------------------
 
@@ -718,6 +795,8 @@ ClientMessage = (
     | VoiceRoute
     | VoicePlayback
     | VoiceEnd
+    | AlarmSync
+    | AlarmDismissed
 )
 ServerMessage = (
     Welcome
@@ -743,6 +822,9 @@ ServerMessage = (
     | VoiceSay
     | VoiceFallback
     | VoiceEnd
+    | AlarmSchedule
+    | AlarmPack
+    | AlarmBriefing
 )
 Message = Annotated[ClientMessage | ServerMessage, Field(discriminator="type")]
 """Todas as mensagens, discriminadas por `type` (e `memory.request` também por `op`)."""
@@ -770,6 +852,8 @@ _CLIENT_TYPES: Final = frozenset(
         "voice.route",
         "voice.playback",
         "voice.end",
+        "alarm.sync",
+        "alarm.dismissed",
     }
 )
 _SERVER_TYPES: Final = frozenset(
@@ -797,6 +881,9 @@ _SERVER_TYPES: Final = frozenset(
         "voice.say",
         "voice.fallback",
         "voice.end",
+        "alarm.schedule",
+        "alarm.pack",
+        "alarm.briefing",
     }
 )
 
