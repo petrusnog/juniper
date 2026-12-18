@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { AlarmController, AlarmState } from '../alarm/AlarmController';
+import { nativeAlarm } from '../alarm/nativeAlarm';
 import { ChatController } from '../chat/ChatController';
 import {
   BrainConnection,
@@ -24,7 +27,13 @@ export function useBrain(credentials: Credentials | null) {
     chat: ChatController;
     voice: VoiceController;
     launcher: VoiceLauncher;
+    alarm: AlarmController;
   } | null>(null);
+  const [alarmState, setAlarmState] = useState<AlarmState>({
+    phase: 'idle',
+    alarmId: null,
+    topics: [],
+  });
   const ref = useRef<BrainConnection | null>(null);
 
   useEffect(() => {
@@ -53,8 +62,22 @@ export function useBrain(credentials: Credentials | null) {
     );
     const launcher = new VoiceLauncher(connection, voice);
     deviceTts.probe().catch(() => undefined);
+    const alarm = new AlarmController(
+      connection,
+      nativeAlarm,
+      deviceTts,
+      nativeMediaAutoplay,
+    );
+    const offAlarm = alarm.subscribe(setAlarmState);
+    alarm.start();
+    // Back from the music app (or from the lock screen): is an alarm still ringing?
+    const appState = AppState.addEventListener('change', status => {
+      if (status === 'active') {
+        alarm.refresh().catch(() => undefined);
+      }
+    });
     ref.current = connection;
-    setLive({ connection, chat, voice, launcher });
+    setLive({ connection, chat, voice, launcher, alarm });
     if (credentials.shortcutNotification) {
       nativeLauncher.show().catch(() => undefined); // the button was left on
     }
@@ -62,6 +85,9 @@ export function useBrain(credentials: Credentials | null) {
     connection.connect();
     return () => {
       off();
+      offAlarm();
+      appState.remove();
+      alarm.stop();
       voice.end().catch(() => undefined);
       chat.stop();
       executor.stop();
@@ -77,6 +103,8 @@ export function useBrain(credentials: Credentials | null) {
     chat: live?.chat ?? null,
     voice: live?.voice ?? null,
     launcher: live?.launcher ?? null,
+    alarm: live?.alarm ?? null,
+    alarmState,
     state,
     reconnect: () => ref.current?.connect(),
   };

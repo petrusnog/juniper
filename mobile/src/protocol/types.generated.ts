@@ -28,6 +28,8 @@ export type JuniperClientBrainProtocol =
   | VoiceRoute
   | VoicePlayback
   | VoiceEnd
+  | AlarmSync
+  | AlarmDismissed
   | Welcome
   | Ping
   | Error1
@@ -48,7 +50,10 @@ export type JuniperClientBrainProtocol =
   | VoiceState
   | VoiceTranscript
   | VoiceSay
-  | VoiceFallback;
+  | VoiceFallback
+  | AlarmSchedule
+  | AlarmPack
+  | AlarmBriefing;
 export type Capabilities = {
   [k: string]: boolean;
 } | null;
@@ -152,17 +157,23 @@ export type State = 'started' | 'finished';
 export type Type24 = 'voice.playback';
 export type Reason = 'client' | 'command' | 'silence' | 'error' | 'server' | 'playback';
 export type Type25 = 'voice.end';
+export type City = string | null;
+export type Latitude = number | null;
+export type Longitude = number | null;
+export type Type26 = 'alarm.sync';
+export type AlarmId = string;
+export type Type27 = 'alarm.dismissed';
 export type HeartbeatSeconds = number;
 export type ProtocolVersion1 = number;
 export type ServerVersion = string;
 export type Id16 = string;
 export type Resumed = boolean;
 export type Turns = number;
-export type Type26 = 'welcome';
+export type Type28 = 'welcome';
 export type Id17 = string;
 export type Name2 = string;
 export type Role = string;
-export type Type27 = 'ping';
+export type Type29 = 'ping';
 export type Code =
   | 'unauthorized'
   | 'unsupported_version'
@@ -183,20 +194,20 @@ export type Code =
 export type Message = string;
 export type ReplyTo = string | null;
 export type Retryable = boolean;
-export type Type28 = 'error';
+export type Type30 = 'error';
 export type ReplyTo1 = string;
 export type SessionId3 = string;
 export type TurnId2 = string;
-export type Type29 = 'chat.started';
+export type Type31 = 'chat.started';
 export type Text3 = string;
 export type TurnId3 = string;
-export type Type30 = 'chat.token';
+export type Type32 = 'chat.token';
 export type Finish = 'ok' | 'cancelled' | 'max_iterations' | 'error';
 export type Timing = {
   [k: string]: unknown;
 } | null;
 export type TurnId4 = string;
-export type Type31 = 'chat.end';
+export type Type33 = 'chat.end';
 export type Usage = {
   [k: string]: unknown;
 } | null;
@@ -208,7 +219,7 @@ export type ReplyTo2 = string;
 export type SessionId4 = string;
 export type Title1 = string;
 export type Turns1 = number;
-export type Type32 = 'session.state';
+export type Type34 = 'session.state';
 export type ReplyTo3 = string;
 export type Id18 = string;
 export type Preview = string;
@@ -217,61 +228,85 @@ export type TitleSource = string;
 export type Turns2 = number;
 export type UpdatedAt = string;
 export type Sessions = SessionSummary[];
-export type Type33 = 'session.listed';
+export type Type35 = 'session.listed';
 export type ReplyTo4 = string;
 export type SessionId5 = string;
 export type Title3 = string;
-export type Type34 = 'session.renamed';
+export type Type36 = 'session.renamed';
 export type SessionId6 = string;
 export type Source = string;
 export type Title4 = string;
-export type Type35 = 'session.titled';
+export type Type37 = 'session.titled';
 export type Reason1 = string;
 export type SessionId7 = string;
-export type Type36 = 'session.detached';
+export type Type38 = 'session.detached';
 export type Data1 = {
   [k: string]: unknown;
 } | null;
 export type Ok = boolean;
 export type ReplyTo5 = string;
-export type Type37 = 'memory.result';
+export type Type39 = 'memory.result';
 export type Tools1 = ToolSpec[];
-export type Type38 = 'registered';
+export type Type40 = 'registered';
 export type CallId1 = string;
 export type Tier1 = string | null;
 export type TimeoutMs = number;
 export type ToolName = string;
-export type Type39 = 'invoke';
+export type Type41 = 'invoke';
 export type ReplyTo6 = string;
 export type Description1 = string;
 export type Locality = string;
 export type Name3 = string;
 export type Tier2 = string;
 export type Tools2 = ToolInfo[];
-export type Type40 = 'tools.listed';
+export type Type42 = 'tools.listed';
 export type At = string;
 export type Layer = string;
 export type Text5 = string;
-export type Type41 = 'trace';
+export type Type43 = 'trace';
 export type ReplyTo7 = string;
 export type Stt = 'cloud' | 'local';
 export type Tts = 'cloud' | 'local';
-export type Type42 = 'voice.ready';
+export type Type44 = 'voice.ready';
 export type State1 = 'listening' | 'thinking' | 'speaking' | 'idle';
 export type TurnId5 = string | null;
-export type Type43 = 'voice.state';
+export type Type45 = 'voice.state';
 export type Final = boolean;
 export type Original = string | null;
 export type Text6 = string;
-export type Type44 = 'voice.transcript';
+export type Type46 = 'voice.transcript';
 export type Last1 = boolean | null;
 export type Text7 = string;
 export type TurnId6 = string;
-export type Type45 = 'voice.say';
+export type Type47 = 'voice.say';
 export type Component = 'stt' | 'tts';
 export type Mode = 'local' | 'cloud';
 export type Reason2 = 'quota' | 'budget' | 'error' | 'recovered';
-export type Type46 = 'voice.fallback';
+export type Type48 = 'voice.fallback';
+export type Days = number[];
+export type Enabled = boolean;
+export type Id19 = string;
+export type Label = string;
+export type Time = string;
+export type Alarms = AlarmInfo[];
+export type Timezone = string;
+export type Type49 = 'alarm.schedule';
+export type AlarmId1 = string;
+export type ExpiresAt = string;
+export type FireAt = string | null;
+export type Phrases = string[];
+export type Artist = string;
+export type Title5 = string;
+export type Url = string;
+export type VideoId = string;
+export type Type50 = 'alarm.pack';
+export type AlarmId2 = string;
+export type Id20 = string;
+export type Ok1 = boolean;
+export type Text8 = string;
+export type Title6 = string;
+export type Topics = BriefingTopicResult[];
+export type Type51 = 'alarm.briefing';
 
 export interface Hello {
   client: ClientInfo;
@@ -492,12 +527,34 @@ export interface VoiceEnd {
   reason?: Reason;
   type?: Type25;
 }
+/**
+ * O aparelho pede o agendamento (e os pacotes pendentes) e informa onde está.
+ */
+export interface AlarmSync {
+  location?: AlarmLocation | null;
+  type?: Type26;
+}
+/**
+ * Posição grosseira do aparelho; nunca gravada na memória nem no log.
+ */
+export interface AlarmLocation {
+  city?: City;
+  latitude?: Latitude;
+  longitude?: Longitude;
+}
+/**
+ * O alarme foi desligado; o cérebro responde com o bloco da manhã.
+ */
+export interface AlarmDismissed {
+  alarm_id: AlarmId;
+  type?: Type27;
+}
 export interface Welcome {
   heartbeat_seconds: HeartbeatSeconds;
   protocol_version: ProtocolVersion1;
   server_version: ServerVersion;
   session: WelcomeSession;
-  type?: Type26;
+  type?: Type28;
   user?: WelcomeUser | null;
 }
 export interface WelcomeSession {
@@ -514,31 +571,31 @@ export interface WelcomeUser {
   role: Role;
 }
 export interface Ping {
-  type?: Type27;
+  type?: Type29;
 }
 export interface Error1 {
   code: Code;
   message: Message;
   reply_to?: ReplyTo;
   retryable: Retryable;
-  type?: Type28;
+  type?: Type30;
 }
 export interface ChatStarted {
   reply_to: ReplyTo1;
   session_id: SessionId3;
   turn_id: TurnId2;
-  type?: Type29;
+  type?: Type31;
 }
 export interface ChatToken {
   text: Text3;
   turn_id: TurnId3;
-  type?: Type30;
+  type?: Type32;
 }
 export interface ChatEnd {
   finish: Finish;
   timing?: Timing;
   turn_id: TurnId4;
-  type?: Type31;
+  type?: Type33;
   usage?: Usage;
 }
 export interface SessionState {
@@ -548,7 +605,7 @@ export interface SessionState {
   session_id: SessionId4;
   title?: Title1;
   turns: Turns1;
-  type?: Type32;
+  type?: Type34;
 }
 export interface HistoryItem {
   role: Role1;
@@ -557,7 +614,7 @@ export interface HistoryItem {
 export interface SessionListed {
   reply_to: ReplyTo3;
   sessions: Sessions;
-  type?: Type33;
+  type?: Type35;
 }
 export interface SessionSummary {
   id: Id18;
@@ -571,7 +628,7 @@ export interface SessionRenamed {
   reply_to: ReplyTo4;
   session_id: SessionId5;
   title: Title3;
-  type?: Type34;
+  type?: Type36;
 }
 /**
  * Pushed when the title of the open conversation changes without a request from this
@@ -581,22 +638,22 @@ export interface SessionTitled {
   session_id: SessionId6;
   source: Source;
   title: Title4;
-  type?: Type35;
+  type?: Type37;
 }
 export interface SessionDetached {
   reason: Reason1;
   session_id: SessionId7;
-  type?: Type36;
+  type?: Type38;
 }
 export interface MemoryResult {
   data?: Data1;
   ok: Ok;
   reply_to: ReplyTo5;
-  type?: Type37;
+  type?: Type39;
 }
 export interface Registered {
   tools: Tools1;
-  type?: Type38;
+  type?: Type40;
 }
 export interface Invoke {
   arguments?: Arguments;
@@ -604,7 +661,7 @@ export interface Invoke {
   tier?: Tier1;
   timeout_ms: TimeoutMs;
   tool_name: ToolName;
-  type?: Type39;
+  type?: Type41;
 }
 export interface Arguments {
   [k: string]: unknown;
@@ -612,7 +669,7 @@ export interface Arguments {
 export interface ToolsListed {
   reply_to: ReplyTo6;
   tools: Tools2;
-  type?: Type40;
+  type?: Type42;
 }
 export interface ToolInfo {
   description: Description1;
@@ -627,7 +684,7 @@ export interface Trace1 {
   at: At;
   layer: Layer;
   text: Text5;
-  type?: Type41;
+  type?: Type43;
 }
 export interface VoiceReady {
   input: VoiceFormat;
@@ -635,12 +692,12 @@ export interface VoiceReady {
   reply_to: ReplyTo7;
   stt: Stt;
   tts: Tts;
-  type?: Type42;
+  type?: Type44;
 }
 export interface VoiceState {
   state: State1;
   turn_id?: TurnId5;
-  type?: Type43;
+  type?: Type45;
 }
 /**
  * O que o cérebro entendeu que o Petrus disse (a legenda dele).
@@ -649,7 +706,7 @@ export interface VoiceTranscript {
   final?: Final;
   original?: Original;
   text: Text6;
-  type?: Type44;
+  type?: Type46;
 }
 /**
  * Fallback de TTS: o aparelho fala o `text` com a voz dele.
@@ -658,7 +715,7 @@ export interface VoiceSay {
   last?: Last1;
   text: Text7;
   turn_id: TurnId6;
-  type?: Type45;
+  type?: Type47;
 }
 /**
  * Troca de provedor: `local` = o aparelho assume; `cloud` = a nuvem voltou.
@@ -667,7 +724,56 @@ export interface VoiceFallback {
   component: Component;
   mode: Mode;
   reason: Reason2;
-  type?: Type46;
+  type?: Type48;
+}
+/**
+ * Todos os alarmes do dono; o aparelho reagenda tudo ao receber (não é um delta).
+ */
+export interface AlarmSchedule {
+  alarms?: Alarms;
+  timezone: Timezone;
+  type?: Type49;
+}
+/**
+ * Um alarme: o cérebro guarda a recorrência, o aparelho dispara.
+ */
+export interface AlarmInfo {
+  days?: Days;
+  enabled?: Enabled;
+  id: Id19;
+  label?: Label;
+  time: Time;
+}
+/**
+ * O que o aparelho toca e fala no disparo de um alarme, preparado antes pelo cérebro.
+ */
+export interface AlarmPack {
+  alarm_id: AlarmId1;
+  expires_at: ExpiresAt;
+  fire_at?: FireAt;
+  phrases?: Phrases;
+  track?: AlarmTrack | null;
+  type?: Type50;
+}
+export interface AlarmTrack {
+  artist?: Artist;
+  title: Title5;
+  url: Url;
+  video_id: VideoId;
+}
+/**
+ * O bloco da manhã: os tópicos em ordem, para falar e exibir.
+ */
+export interface AlarmBriefing {
+  alarm_id: AlarmId2;
+  topics?: Topics;
+  type?: Type51;
+}
+export interface BriefingTopicResult {
+  id: Id20;
+  ok?: Ok1;
+  text: Text8;
+  title: Title6;
 }
 
 export const PROTOCOL_VERSION = 1;

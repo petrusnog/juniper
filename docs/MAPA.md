@@ -41,6 +41,7 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [Bot do Telegram](pages/telegram.md): O bot do Telegram como cliente da Juniper: como funciona, como criar e configurar, o que ele aceita e o que não faz.
 - [App mobile](pages/mobile.md): O app Android da Juniper (React Native): conexão, chat de texto, chat de voz contínuo, executor open_url com autoplay de música e…
 - [App desktop](pages/desktop.md): O app desktop da Juniper (Electron, Windows): conexão e login, chat de texto e de voz, executor open_url e as tools de arquivo…
+- [Despertador](pages/despertador.md): Como a Juniper acorda você: configurar o alarme por conversa, o que o cérebro prepara na véspera, o que o app faz no disparo, o…
 - [Voz por áudio](pages/voz-audio.md): Falar com a Juniper e ouvi-la: Google Chirp 3 HD pelo cérebro, STT da Groq, trava de orçamento e as mensagens de áudio do…
 - [Executor](pages/executor.md): O dispositivo como corpo da Juniper: comandos estruturados, revalidação local e a tool open_url.
 - [Dashboard](pages/dashboard.md): O painel web da Juniper: memórias, afetos, a evolução (humor, personalidade e crenças), sonhos, conversas, ocorrências (com…
@@ -128,6 +129,6 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-034](decisions/ADR-034.md): STT V2: wake word «Juniper», identidade por voz, transcrição com contexto e fala dentro do orçamento () · `configuracao`, `voz-audio`, `voz-avaliacao`
 - [ADR-035](decisions/ADR-035.md): Observabilidade V2: registro de atividade pesquisável e textos internacionalizáveis (Aceito) · `atividade`, `observabilidade`
 - [ADR-036](decisions/ADR-036.md): Título das conversas: a Juniper nomeia, o usuário renomeia, todos os clientes mostram (Aceito) · `titulos`
-- [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`
+- [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `despertador`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`
 - [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · `configuracao`, `dashboard`, `memoria-v4`
-- [ADR-040](decisions/ADR-040.md): Good Morning, Juniper: o despertador (Proposto) · `configuracao`, `mobile`, `protocolo`
+- [ADR-040](decisions/ADR-040.md): Good Morning, Juniper: o despertador (Proposto) · `configuracao`, `despertador`, `mobile`, `protocolo`

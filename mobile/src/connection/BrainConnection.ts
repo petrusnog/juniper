@@ -174,6 +174,7 @@ export class BrainConnection {
             version: this.o.appVersion,
             device_id: this.o.deviceId,
             ...(this.o.deviceName ? { device_name: this.o.deviceName } : {}),
+            capabilities: { alarm: true },
           },
           ...(resume ? { resume } : {}),
         }),

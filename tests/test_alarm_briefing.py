@@ -196,3 +196,44 @@ async def test_dismissing_the_alarm_returns_the_briefing(tmp_path: Path) -> None
         await ws.close()
     finally:
         await server.stop()
+
+
+async def test_dismissing_a_one_time_alarm_turns_it_off_and_a_recurring_one_stays(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from brain.memory.alarms import new_alarm
+
+    connection = MongoConnection()
+    connection._client = mongomock.MongoClient(tz_aware=True)  # type: ignore[assignment]
+    store = AlarmStore(connection)
+    once = store.add(new_alarm(time="07:00"))
+    weekly = store.add(new_alarm(time="07:00", days=[0, 1]))
+    handler = ChatHandler(FileSessionStore(tmp_path / "s"), FakeProvider([say("ok")]), alarms=store)
+    server = BrainServer("127.0.0.1", 0, "tok", handler)
+    await server.start()
+    try:
+        ws = await connect(
+            f"ws://127.0.0.1:{server.port}/v1/ws",
+            additional_headers={"Authorization": "Bearer tok"},
+        )
+        client = {
+            "kind": "mobile",
+            "version": "1",
+            "device_id": "ph",
+            "capabilities": {"alarm": True},
+        }
+        await ws.send(json.dumps({"type": "hello", "protocol_version": 1, "client": client}))
+        await ws.recv()
+        for alarm_id in (weekly, once):
+            await ws.send(json.dumps({"type": "alarm.dismissed", "alarm_id": alarm_id}))
+        got: list[p.ServerMessage] = []
+        async with asyncio.timeout(3):
+            while not any(isinstance(m, p.AlarmSchedule) for m in got):
+                got.append(p.parse_server_message(await ws.recv()))
+        schedule = next(m for m in got if isinstance(m, p.AlarmSchedule))
+        assert {a.id: a.enabled for a in schedule.alarms} == {once: False, weekly: True}
+        await ws.close()
+    finally:
+        await server.stop()

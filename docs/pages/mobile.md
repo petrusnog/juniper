@@ -95,6 +95,10 @@ Os testes Jest provam a lógica (conexão, conversas, política de URL, voz com 
 5. **Falhas:** servidor parado no meio de uma conversa; trocar de rede (Wi-Fi ↔ dados); fechar o app e abrir de novo (retoma a última conversa); cérebro sem a chave da Groq ou sem o orçamento do Google (voz do aparelho assume).
 6. **Atualização:** publicar uma versão com código maior e ver a faixa «Nova versão» ao abrir; tocar em Atualizar, permitir «instalar apps desconhecidos», confirmar e conferir a versão em Configurar; com a VPN desligada, «Buscar atualizações» deve falhar sem travar o app.
 
+## Despertador {#despertador}
+
+O app é quem dispara o alarme (alarme do sistema, serviço em primeiro plano, tela por cima do bloqueio) e mostra a tela de alarme e o bloco da manhã: veja [Despertador](despertador.md). Código: `mobile/src/alarm/`, `mobile/src/ui/AlarmScreen.tsx` e `mobile/android/.../alarm/`.
+
 ## Limites e decisões em aberto {#limites}
 
 - O cancelamento de eco depende do aparelho; **fone é recomendado** para interromper falando.
@@ -111,6 +115,7 @@ cd mobile && npm test && npm run typecheck && npx eslint .
 ## Para saber mais {#para-saber-mais}
 
 - [ADR-040](../decisions/ADR-040.md) (Decisões): proposta do despertador «Good Morning, Juniper» no app (alarme no aparelho, pacote preparado pelo cérebro, bloco da manhã); ainda sem código.
+- [Despertador](despertador.md) (Documentação Técnica): o alarme que toca a música e fala as frases, a tela de alarme e o bloco da manhã.
 - [Título das conversas](titulos.md) (Documentação Técnica): Como cada conversa ganha um título, onde ele aparece em cada cliente e os comandos /conversas, /renomear e /retomar.
 - [App desktop](desktop.md) (Documentação Técnica): O app desktop da Juniper (Electron, Windows): conexão e login, chat de texto, executor open_url e as tools de arquivo, com a fronteira de plataforma e as proteções de caminho.
 - [API HTTP](api-http.md) (Referência): As rotas HTTP do cérebro: a saúde do servidor, o download do app Android e a API de leitura do dashboard, com autenticação, paginação, filtros e códigos de resposta.

@@ -319,8 +319,7 @@ class ChatHandler:
             await self._alarm_sync(conn, message)
         elif isinstance(message, p.AlarmDismissed):
             event_log.log("alarm", action="dismissed", alarm=message.alarm_id[:8])
-            if self.alarm_briefing is not None:
-                conn.spawn(self._alarm_briefing(conn, message))
+            conn.spawn(self._alarm_dismissed(conn, message))
         elif message.type == "memory.request":
             # Pode demorar (o 1º uso carrega o modelo de embeddings): não trava o heartbeat.
             conn.spawn(self._memory_request(conn, message))
@@ -376,6 +375,22 @@ class ChatHandler:
         if self.alarm_service is not None:
             for pack, until in self.alarm_service.pending_for(owner):
                 await conn.send(_pack_message(pack, until))
+
+    async def _alarm_dismissed(self, conn: Connection, message: p.AlarmDismissed) -> None:
+        """The alarm was turned off: a one-time alarm is done, and the morning block follows."""
+        owner = conn.principal.user_id if conn.principal else None
+        if self._alarms is not None:
+            try:
+                found = await asyncio.to_thread(self._alarms.get, owner, message.alarm_id)
+                if found is not None and not found.get("days") and found.get("enabled"):
+                    await asyncio.to_thread(
+                        self._alarms.update, owner, str(found["_id"]), {"enabled": False}
+                    )
+                    await self.notify_alarms(owner)
+            except Exception as exc:  # noqa: BLE001
+                event_log.log("error", where="chat.alarm_dismissed", type=type(exc).__name__)
+        if self.alarm_briefing is not None:
+            await self._alarm_briefing(conn, message)
 
     async def _alarm_briefing(self, conn: Connection, message: p.AlarmDismissed) -> None:
         """The morning block: the topics in order, worded for speech (never an exception)."""
