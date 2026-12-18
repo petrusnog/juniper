@@ -155,6 +155,7 @@ Decorator que registra a classe. Há um objeto `registry` global e o decorator a
 | `alarm_set` | WRITE | CLOUD | Cria ou muda um alarme de despertar (horário, dias, nome, ligado) e empurra o agendamento ao aparelho. | [Despertador](protocolo.md#despertador) |
 | `alarm_list` | READ | CLOUD | Lista os alarmes do dono com o id de cada um. | [Despertador](protocolo.md#despertador) |
 | `alarm_cancel` | WRITE | CLOUD | Cancela (apaga) um alarme pelo id. | [Despertador](protocolo.md#despertador) |
+| `weather` | READ | CLOUD | Clima e previsão (hoje e próximos dias) pela Open-Meteo; sem cidade no pedido usa onde o celular está. | [Clima](protocolo.md#despertador) |
 | `docs_search` | READ | CLOUD | Busca na própria documentação, por palavras-chave, para responder sobre si mesma. | [Metadocumentação](metadocs.md#docs-search) |
 
 Ainda não implementadas: `run_shell` e `open_app` (arquivo `system.py`). As tools de memória só aparecem para o LLM quando a [memória de longo prazo](memoria.md) está ligada.

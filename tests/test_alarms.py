@@ -20,6 +20,7 @@ from brain.memory.session import FileSessionStore
 from brain.tools import alarms as alarm_tools
 from brain.tools.alarms import AlarmCancel, AlarmList, AlarmSet
 from brain.tools.base import Tier
+from brain.weather import locations
 from tests.test_agent import FakeProvider, say
 
 TOKEN = "token-de-teste"
@@ -27,6 +28,7 @@ TOKEN = "token-de-teste"
 
 @pytest.fixture
 def store() -> AlarmStore:
+    locations.clear()
     connection = MongoConnection()
     connection._client = mongomock.MongoClient(tz_aware=True)  # type: ignore[assignment]
     return AlarmStore(connection)
@@ -186,10 +188,19 @@ async def test_the_device_gets_the_schedule_on_sync_and_on_every_change(
     await server.start()
     try:
         ws = await _connect(server, {"alarm": True})
-        await ws.send(json.dumps({"type": "alarm.sync", "location": {"city": "Recife"}}))
+        await ws.send(
+            json.dumps(
+                {
+                    "type": "alarm.sync",
+                    "location": {"city": "Recife", "latitude": -8.0543, "longitude": -34.8813},
+                }
+            )
+        )
         first = await _next(ws)
         assert isinstance(first, p.AlarmSchedule) and first.alarms == []
         assert first.timezone == "America/Sao_Paulo"
+        spot = locations.get(None)
+        assert spot is not None and (spot.city, spot.latitude) == ("Recife", -8.05)
 
         current_user.set(None)
         assert (await AlarmSet().run(time="06:45", days=[0, 1])).success

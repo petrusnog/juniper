@@ -54,6 +54,7 @@ from brain.tools.channel import (
 from brain.tools.registry import ToolRegistry
 from brain.tools.registry import registry as default_registry
 from brain.trace import message_trace, quote
+from brain.weather import locations
 
 if TYPE_CHECKING:
     from brain.memory.alarms import AlarmStore
@@ -309,7 +310,7 @@ class ChatHandler:
         ):
             await self._voice_message(conn, message)
         elif isinstance(message, p.AlarmSync):
-            await self._alarm_sync(conn)
+            await self._alarm_sync(conn, message)
         elif isinstance(message, p.AlarmDismissed):
             # The morning block answers this (T-254); until then it is only recorded.
             event_log.log("alarm", action="dismissed", alarm=message.alarm_id[:8])
@@ -347,7 +348,7 @@ class ChatHandler:
             alarms=[p.AlarmInfo(**public(alarm)) for alarm in found],
         )
 
-    async def _alarm_sync(self, conn: Connection) -> None:
+    async def _alarm_sync(self, conn: Connection, message: p.AlarmSync) -> None:
         """The device asks for its schedule (on connect and after a restart)."""
         if not conn.capabilities.get("alarm"):
             await conn.send(
@@ -356,6 +357,12 @@ class ChatHandler:
             return
         self._alarm_conns.add(conn)
         owner = conn.principal.user_id if conn.principal else None
+        if message.location is not None:
+            # Coarse and in memory only: never to the long-term memory, the log or the database.
+            where = message.location
+            locations.set(
+                owner, city=where.city, latitude=where.latitude, longitude=where.longitude
+            )
         await conn.send(await self._schedule_for(owner))
 
     async def notify_alarms(self, owner_id: str | None) -> None:
@@ -1070,6 +1077,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     from brain.tools import issues as issue_tools
     from brain.tools import memory as memory_tools
     from brain.tools import music as music_tools
+    from brain.tools import weather as weather_tools
     from brain.tools import web as web_tools
     from brain.tools.registry import registry
     from brain.voice.glossary_store import GlossaryStore
@@ -1163,6 +1171,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         glossary_tools.bind(None)
         await music_tools.close()
         await web_tools.close()
+        await weather_tools.close()
         if voice_services is not None:
             await voice_services.aclose()
         if memory is not None:

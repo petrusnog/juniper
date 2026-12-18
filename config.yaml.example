@@ -141,3 +141,11 @@ metadocs:
   auto_context: true     # pergunta sobre ela mesma já leva os trechos no turno (sem volta extra)
   top_k: 3               # seções por consulta
   max_chars: 1500        # teto dos trechos entregues ao modelo
+
+weather:
+  # Clima e previsão pela Open-Meteo (ADR-040): API aberta, sem chave. A produção precisa deixar
+  # sair para api.open-meteo.com e geocoding-api.open-meteo.com. A posição do aparelho fica só na
+  # memória do processo (aproximada, duas casas decimais) e nunca vai a log, banco ou memória.
+  enabled: true
+  timeout_seconds: 10
+  forecast_days: 3       # 1 a 7
