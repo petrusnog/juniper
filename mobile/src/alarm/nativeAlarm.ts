@@ -28,6 +28,8 @@ export interface NativeAlarm {
   dismiss(): Promise<void>;
   /** Brings the alarm screen back in front of the music app. */
   bringToFront(): Promise<void>;
+  /** The morning block was closed: stop showing over the lock screen and ask to unlock. */
+  release(): Promise<void>;
   /** The coarse position, or null (no permission, no fix). */
   location(): Promise<DeviceLocation | null>;
   /** Asks the person for the coarse location, once per process. */
@@ -41,6 +43,7 @@ interface Bridge {
   silence(): Promise<void>;
   dismiss(): Promise<void>;
   bringToFront(): Promise<void>;
+  release(): Promise<void>;
   location(): Promise<string | null>;
 }
 
@@ -82,6 +85,9 @@ export const nativeAlarm: NativeAlarm = {
   },
   async bringToFront() {
     await bridge()?.bringToFront();
+  },
+  async release() {
+    await bridge()?.release();
   },
   async location() {
     try {

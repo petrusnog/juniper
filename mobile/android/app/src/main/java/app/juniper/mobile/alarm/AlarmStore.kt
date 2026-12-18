@@ -17,6 +17,8 @@ object AlarmStore {
   private const val PREFS = "juniper_alarm"
   private const val SCHEDULE = "schedule"
   private const val ACTIVE = "active"
+  private const val ACTIVE_AT = "active_at"
+  private const val ACTIVE_MAX_MS = 30 * 60 * 1000L
   private const val PACK_PREFIX = "pack_"
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -55,11 +57,24 @@ object AlarmStore {
 
   fun setActive(context: Context, alarmId: String?) {
     val editor = prefs(context).edit()
-    if (alarmId == null) editor.remove(ACTIVE) else editor.putString(ACTIVE, alarmId)
+    if (alarmId == null) {
+      editor.remove(ACTIVE).remove(ACTIVE_AT)
+    } else {
+      editor.putString(ACTIVE, alarmId).putLong(ACTIVE_AT, System.currentTimeMillis())
+    }
     editor.apply()
   }
 
-  fun active(context: Context): String? = prefs(context).getString(ACTIVE, null)
+  /** The alarm that is ringing. A mark older than [ACTIVE_MAX_MS] is a leftover and is dropped. */
+  fun active(context: Context): String? {
+    val id = prefs(context).getString(ACTIVE, null) ?: return null
+    val since = prefs(context).getLong(ACTIVE_AT, 0L)
+    if (System.currentTimeMillis() - since > ACTIVE_MAX_MS) {
+      setActive(context, null)
+      return null
+    }
+    return id
+  }
 
   /** A one-time alarm that rang is off here too, so it does not ring again tomorrow if offline. */
   fun markFiredOnce(context: Context, alarmId: String) {
@@ -80,16 +95,22 @@ object NextFire {
   data class Next(val alarmId: String, val epochMillis: Long)
 
   fun next(schedule: JSONObject, now: ZonedDateTimeProvider = ZonedDateTimeProvider()): Next? {
-    val zone = ZoneId.of(schedule.optString("timezone", ZoneId.systemDefault().id))
+    val zone =
+        try {
+          ZoneId.of(schedule.optString("timezone", ZoneId.systemDefault().id))
+        } catch (e: Exception) {
+          ZoneId.systemDefault() // a bad zone from the brain must not stop the alarm
+        }
     val current = now.now(zone)
     val alarms = schedule.optJSONArray("alarms") ?: return null
     var best: Next? = null
     for (i in 0 until alarms.length()) {
-      val alarm = alarms.getJSONObject(i)
-      if (!alarm.optBoolean("enabled", true)) continue
+      val alarm = alarms.optJSONObject(i) ?: continue
+      val id = alarm.optString("id")
+      if (id.isEmpty() || !alarm.optBoolean("enabled", true)) continue
       val moment = firstAfter(alarm, current) ?: continue
       val millis = moment.toInstant().toEpochMilli()
-      if (best == null || millis < best.epochMillis) best = Next(alarm.getString("id"), millis)
+      if (best == null || millis < best.epochMillis) best = Next(id, millis)
     }
     return best
   }
@@ -101,7 +122,7 @@ object NextFire {
     val minute = parts[1].toIntOrNull() ?: return null
     val days = alarm.optJSONArray("days") ?: JSONArray()
     val wanted = HashSet<Int>()
-    for (i in 0 until days.length()) wanted.add(days.getInt(i))
+    for (i in 0 until days.length()) wanted.add(days.optInt(i, -1))
     for (offset in 0..7) {
       val candidate =
           now.toLocalDate().plusDays(offset.toLong()).atTime(hour, minute).atZone(now.zone)

@@ -76,6 +76,12 @@ export function useBrain(credentials: Credentials | null) {
         alarm.refresh().catch(() => undefined);
       }
     });
+    // A ringing alarm can start while the app is already in front: look now and then.
+    const poll = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        alarm.refresh().catch(() => undefined);
+      }
+    }, 3000);
     ref.current = connection;
     setLive({ connection, chat, voice, launcher, alarm });
     if (credentials.shortcutNotification) {
@@ -87,6 +93,7 @@ export function useBrain(credentials: Credentials | null) {
       off();
       offAlarm();
       appState.remove();
+      clearInterval(poll);
       alarm.stop();
       voice.end().catch(() => undefined);
       chat.stop();

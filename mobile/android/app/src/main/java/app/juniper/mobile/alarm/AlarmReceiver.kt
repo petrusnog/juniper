@@ -23,6 +23,7 @@ class AlarmReceiver : BroadcastReceiver() {
 /** After a reboot, an app update or a clock/zone change the system alarm is gone: set it again. */
 class BootReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == null || intent.action == AlarmScheduler.ACTION_FIRE) return
     AlarmScheduler.reschedule(context)
   }
 }

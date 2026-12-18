@@ -1,6 +1,7 @@
 import type { BrainConnection } from '../connection/BrainConnection';
 import type { DeviceTts } from '../voice/devices';
 import type { MediaAutoplay } from '../executor/MediaAutoplay';
+import { checkUrl } from '../executor/urlPolicy';
 import { isType } from '../protocol';
 import type { NativeAlarm } from './nativeAlarm';
 
@@ -26,7 +27,18 @@ export const OFFLINE_GREETING: BriefingTopic = {
   text: 'Bom dia!',
   ok: true,
 };
-export const BRIEFING_WAIT_MS = 8000;
+/** Longer than the brain's own limits for the block: a late block must not repeat the greeting. */
+export const BRIEFING_WAIT_MS = 45000;
+
+/** Only YouTube (Music) links: the brain builds them from a video id, nothing else is a song. */
+export function isMusicHost(url: string): boolean {
+  const host = /^https?:\/\/([^/:?#]+)/i.exec(url)?.[1]?.toLowerCase() ?? '';
+  return (
+    host === 'music.youtube.com' ||
+    host === 'youtube.com' ||
+    host === 'www.youtube.com'
+  );
+}
 
 const IDLE: AlarmState = { phase: 'idle', alarmId: null, topics: [] };
 
@@ -119,8 +131,13 @@ export class AlarmController {
 
   /** The brain's song: if it really plays, the fallback ringtone is not needed any more. */
   private async playMusic(url: string): Promise<void> {
+    // The same URL policy as the chat's open_url (ADR-014): the app never trusts the brain here.
+    const checked = checkUrl(url);
+    if (!checked.ok || checked.url === undefined || !isMusicHost(checked.url)) {
+      return; // the ringtone goes on
+    }
     try {
-      const result = await this.media.openAndPlay(url);
+      const result = await this.media.openAndPlay(checked.url);
       if (result.opened && result.autoplay === true) {
         await this.native.silence();
       }
@@ -137,12 +154,17 @@ export class AlarmController {
         this.unsent = null;
       }
     }
-    await this.native.requestLocationPermission().catch(() => false);
-    const location = await this.native.location().catch(() => null);
-    this.connection.send({
-      type: 'alarm.sync',
-      ...(location ? { location } : {}),
-    });
+    // The schedule and the packs first: they must never wait for a permission dialog.
+    this.connection.send({ type: 'alarm.sync' });
+    const granted = await this.native
+      .requestLocationPermission()
+      .catch(() => false);
+    const location = granted
+      ? await this.native.location().catch(() => null)
+      : null;
+    if (location) {
+      this.connection.send({ type: 'alarm.sync', location });
+    }
   }
 
   private onMessage(message: { type: string }): void {
@@ -198,6 +220,9 @@ export class AlarmController {
       return; // a late block for an alarm nobody is looking at: ignore it
     }
     this.cancelWait();
+    if (this.state.topics.length > 0) {
+      this.tts.stop(); // the offline greeting was already said: do not say it twice
+    }
     this.set({ ...this.state, topics });
     topics.forEach(topic => this.tts.speak(topic.text));
   }
@@ -206,6 +231,7 @@ export class AlarmController {
   close(): void {
     this.cancelWait();
     this.tts.stop();
+    this.native.release().catch(() => undefined);
     this.set(IDLE);
   }
 

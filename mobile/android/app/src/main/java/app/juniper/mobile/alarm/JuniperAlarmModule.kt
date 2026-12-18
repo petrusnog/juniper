@@ -1,12 +1,15 @@
 package app.juniper.mobile.alarm
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.os.Build
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import app.juniper.mobile.MainActivity
 import com.facebook.react.bridge.Promise
@@ -92,6 +95,29 @@ class JuniperAlarmModule(private val reactContext: ReactApplicationContext) :
     promise.resolve(null)
   }
 
+  /**
+   * The morning block was closed: the screen stops showing over the lock screen and staying on,
+   * and, if the phone is locked, the rest of the app asks for the unlock first.
+   */
+  @ReactMethod
+  fun release(promise: Promise) {
+    val activity = reactContext.currentActivity
+    activity?.runOnUiThread {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        activity.setShowWhenLocked(false)
+        activity.setTurnScreenOn(false)
+      }
+      @Suppress("DEPRECATION")
+      activity.window.clearFlags(
+          WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+              WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+              WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+      val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+      if (keyguard.isKeyguardLocked) keyguard.requestDismissKeyguard(activity, null)
+    }
+    promise.resolve(null)
+  }
+
   /** The coarse position `{city?, latitude, longitude}` as JSON text, or null. */
   @ReactMethod
   fun location(promise: Promise) {
@@ -117,11 +143,10 @@ class JuniperAlarmModule(private val reactContext: ReactApplicationContext) :
         promise.resolve(null)
         return
       }
-      val result =
-          JSONObject()
-              .put("latitude", round(where.latitude * 100) / 100)
-              .put("longitude", round(where.longitude * 100) / 100)
-      cityOf(where)?.let { result.put("city", it) }
+      val latitude = round(where.latitude * 100) / 100
+      val longitude = round(where.longitude * 100) / 100
+      val result = JSONObject().put("latitude", latitude).put("longitude", longitude)
+      cityOf(latitude, longitude)?.let { result.put("city", it) }
       promise.resolve(result.toString())
     } catch (e: Exception) {
       promise.resolve(null)
@@ -129,14 +154,14 @@ class JuniperAlarmModule(private val reactContext: ReactApplicationContext) :
   }
 
   @Suppress("DEPRECATION")
-  private fun cityOf(where: Location): String? =
+  private fun cityOf(latitude: Double, longitude: Double): String? =
       try {
         if (!Geocoder.isPresent()) {
           null
         } else {
           val found =
-              Geocoder(reactContext, Locale("pt", "BR")).getFromLocation(where.latitude, where.longitude, 1)
-          found?.firstOrNull()?.let { it.subAdminArea ?: it.locality }
+              Geocoder(reactContext, Locale("pt", "BR")).getFromLocation(latitude, longitude, 1)
+          found?.firstOrNull()?.let { it.locality ?: it.subAdminArea }
         }
       } catch (e: Exception) {
         null // no network for the geocoder: the brain still gets the point

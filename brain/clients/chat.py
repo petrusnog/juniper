@@ -71,6 +71,8 @@ logger = logging.getLogger(__name__)
 TURN_TIMEOUT_SECONDS: Final = 120.0
 """Tempo total de um turno (ADR-012, seção 11). Passou disso, o turno acaba com erro."""
 SHUTDOWN_GRACE_SECONDS: Final = 10.0
+DISMISS_WINDOW: Final = 60.0
+"""The same `alarm.dismissed` inside this window is answered once (it costs a model call)."""
 CANCEL_WAIT_SECONDS: Final = 2.0
 DEFAULT_LIST_LIMIT: Final = 50
 
@@ -222,6 +224,7 @@ class ChatHandler:
         self._alarm_conns: set[Connection] = set()
         self.alarm_service: AlarmService | None = None  # set by `open_chat_handler`
         self.alarm_briefing: Briefing | None = None  # idem
+        self._dismissed: dict[tuple[str | None, str], float] = {}
         # Where `/vazou` reports go (T-167), and the audit records they point at; None = no MongoDB.
         self._reports = leak_reports
         self._audit = leak_audit
@@ -364,7 +367,11 @@ class ChatHandler:
         self._alarm_conns.add(conn)
         owner = conn.principal.user_id if conn.principal else None
         if self.alarm_service is not None:
-            self.alarm_service.remember_name(owner, conn.principal.name if conn.principal else None)
+            learned = self.alarm_service.remember_name(
+                owner, conn.principal.name if conn.principal else None
+            )
+            if learned:  # packs made before the name was known are redone now
+                self._spawn_alarm_tick()
         if message.location is not None:
             # Coarse and in memory only: never to the long-term memory, the log or the database.
             where = message.location
@@ -379,6 +386,23 @@ class ChatHandler:
     async def _alarm_dismissed(self, conn: Connection, message: p.AlarmDismissed) -> None:
         """The alarm was turned off: a one-time alarm is done, and the morning block follows."""
         owner = conn.principal.user_id if conn.principal else None
+        if not conn.capabilities.get("alarm"):
+            await conn.send(
+                p.Error.from_code("bad_request", "Este aparelho não anunciou a capacidade alarm.")
+            )
+            return
+        moment = time.monotonic()
+        if (
+            moment - self._dismissed.get((owner, message.alarm_id), -DISMISS_WINDOW)
+            < DISMISS_WINDOW
+        ):
+            return  # the same alarm turned off again: the block is already on its way
+        self._dismissed[(owner, message.alarm_id)] = moment
+        if len(self._dismissed) > 200:
+            self._dismissed = {
+                k: v for k, v in self._dismissed.items() if moment - v < DISMISS_WINDOW
+            }
+        found: dict[str, Any] | None = None
         if self._alarms is not None:
             try:
                 found = await asyncio.to_thread(self._alarms.get, owner, message.alarm_id)
@@ -389,7 +413,7 @@ class ChatHandler:
                     await self.notify_alarms(owner)
             except Exception as exc:  # noqa: BLE001
                 event_log.log("error", where="chat.alarm_dismissed", type=type(exc).__name__)
-        if self.alarm_briefing is not None:
+        if self.alarm_briefing is not None and (found is not None or self._alarms is None):
             await self._alarm_briefing(conn, message)
 
     async def _alarm_briefing(self, conn: Connection, message: p.AlarmDismissed) -> None:
@@ -414,7 +438,8 @@ class ChatHandler:
         message = _pack_message(pack, until)
         for conn in list(self._alarm_conns):
             if (conn.principal.user_id if conn.principal else None) == owner_id:
-                await conn.send(message)
+                with contextlib.suppress(Exception):  # one bad socket must not starve the others
+                    await conn.send(message)
 
     async def notify_alarms(self, owner_id: str | None) -> None:
         """The schedule changed: push it to every open device of that owner that fires alarms."""
@@ -427,7 +452,16 @@ class ChatHandler:
             return
         schedule = await self._schedule_for(owner_id)
         for conn in targets:
-            await conn.send(schedule)
+            with contextlib.suppress(Exception):  # one bad socket must not starve the others
+                await conn.send(schedule)
+        self._spawn_alarm_tick()  # a new or edited alarm close to its time gets its pack now
+
+    def _spawn_alarm_tick(self) -> None:
+        if self.alarm_service is None:
+            return
+        task = asyncio.get_running_loop().create_task(self.alarm_service.tick())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
     async def warm_up(self, retry_seconds: float = 30.0) -> None:
         """Deixa o modelo de embeddings pronto (baixa na primeira vez). Roda em segundo plano.
@@ -1273,7 +1307,6 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     alarm_loop: asyncio.Task[None] | None = None
     if alarm_store is not None and settings.alarm.enabled:
         handler.alarm_service = _open_alarm_service(alarm_store, router, v2, handler)
-        alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
         handler.alarm_briefing = _open_briefing(router, v2)
     from brain.dashboard.sources import Sources
 
@@ -1292,6 +1325,8 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     )
     warm_up = asyncio.get_running_loop().create_task(handler.warm_up())
     try:
+        if handler.alarm_service is not None:
+            alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
         if activity is not None:
             activity_recorder.start(activity.add)  # Observabilidade V2: o que ela fez, em frases
         yield handler

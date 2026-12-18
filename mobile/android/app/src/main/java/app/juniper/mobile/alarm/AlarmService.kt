@@ -38,6 +38,7 @@ class AlarmService : Service() {
   private var phrases: List<String> = DEFAULT_PHRASES
   private var next = 0
   private var speaking = false
+  private var ringingId: String? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,10 +55,15 @@ class AlarmService : Service() {
     }
     val id = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_ID) ?: AlarmStore.active(this)
     if (id == null) {
-      stopSelf()
+      // started as a foreground service, so it must say so before it stops
+      startForegroundWith("")
+      stopEverything()
       return START_NOT_STICKY
     }
     startForegroundWith(id)
+    if (ringingId == id) return START_NOT_STICKY // already ringing for this alarm
+    ringingId = id
+    handler.removeCallbacksAndMessages(null)
     phrases = packPhrases(id)
     startRingtone()
     startPhrases()
@@ -181,6 +187,7 @@ class AlarmService : Service() {
 
   private fun stopEverything(keepActive: Boolean = false) {
     speaking = false
+    ringingId = null
     handler.removeCallbacksAndMessages(null)
     stopRingtone()
     tts?.stop()

@@ -66,6 +66,9 @@ class FakeNative implements NativeAlarm {
   async bringToFront() {
     this.calls.push('front');
   }
+  async release() {
+    this.calls.push('release');
+  }
   async location() {
     return this.where;
   }
@@ -136,12 +139,14 @@ describe('AlarmController', () => {
     expect(JSON.parse(native.packs[0]).phrases).toEqual(['oi']);
   });
 
-  it('syncs on connect with the coarse position', async () => {
+  it('syncs on connect and then adds the coarse position', async () => {
     const { connection, native } = setup();
     native.where = { latitude: -8.05, longitude: -34.9, city: 'Recife' };
     connection.connect();
     await flush();
+    // the schedule is asked for at once; the position follows in a second sync
     expect(connection.sent).toEqual([
+      { type: 'alarm.sync' },
       {
         type: 'alarm.sync',
         location: { latitude: -8.05, longitude: -34.9, city: 'Recife' },
@@ -170,6 +175,37 @@ describe('AlarmController', () => {
     // the same alarm does not reopen the music when the app comes forward again
     await controller.refresh();
     expect(media.opened).toHaveLength(1);
+  });
+
+  it('never opens a link that is not a music link', async () => {
+    const { native, media, controller } = setup();
+    for (const url of [
+      'file:///etc/passwd',
+      'http://192.168.0.1/x',
+      'https://evil.example/x',
+      'intent://x',
+    ]) {
+      native.ringing = { alarmId: url, trackUrl: url };
+      await controller.refresh();
+    }
+    expect(media.opened).toEqual([]);
+    expect(native.calls).toEqual([]); // the ringtone was not silenced
+  });
+
+  it('does not say the greeting twice when the block arrives late', async () => {
+    const { connection, native, spoken, timers, controller } = setup();
+    native.ringing = { alarmId: 'a1' };
+    await controller.refresh();
+    await controller.dismiss();
+    timers.find(t => t.ms === BRIEFING_WAIT_MS)?.fn();
+    connection.emit({
+      type: 'alarm.briefing',
+      alarm_id: 'a1',
+      topics: [
+        { id: 'greeting', title: 'x', text: 'Bom dia, Petrus!', ok: true },
+      ],
+    });
+    expect(spoken).toEqual(['Bom dia!', '<stop>', 'Bom dia, Petrus!']);
   });
 
   it('keeps the ringtone when the music does not start', async () => {
@@ -211,6 +247,7 @@ describe('AlarmController', () => {
       'weather',
     ]);
     controller.close();
+    expect(native.calls).toContain('release'); // the lock-screen flags are given back
     expect(controller.getState().phase).toBe('idle');
     expect(spoken.at(-1)).toBe('<stop>');
   });

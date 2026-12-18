@@ -754,7 +754,7 @@ class AlarmDismissed(_Message):
     """O alarme foi desligado; o cérebro responde com o bloco da manhã."""
 
     type: Literal["alarm.dismissed"] = "alarm.dismissed"
-    alarm_id: str
+    alarm_id: str = Field(max_length=64)
 
 
 class BriefingTopicResult(_Message):

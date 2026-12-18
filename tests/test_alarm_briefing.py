@@ -169,9 +169,11 @@ async def test_dismissing_the_alarm_returns_the_briefing(tmp_path: Path) -> None
 
     connection = MongoConnection()
     connection._client = mongomock.MongoClient(tz_aware=True)  # type: ignore[assignment]
-    handler = ChatHandler(
-        FileSessionStore(tmp_path / "s"), FakeProvider([say("ok")]), alarms=AlarmStore(connection)
-    )
+    store = AlarmStore(connection)
+    from brain.memory.alarms import new_alarm
+
+    alarm_id = store.add(new_alarm(time="07:00", days=[0]))
+    handler = ChatHandler(FileSessionStore(tmp_path / "s"), FakeProvider([say("ok")]), alarms=store)
     handler.alarm_briefing = Briefing(None, sources())
     server = BrainServer("127.0.0.1", 0, "tok", handler)
     await server.start()
@@ -188,10 +190,10 @@ async def test_dismissing_the_alarm_returns_the_briefing(tmp_path: Path) -> None
         }
         await ws.send(json.dumps({"type": "hello", "protocol_version": 1, "client": client}))
         assert isinstance(p.parse_server_message(await ws.recv()), p.Welcome)
-        await ws.send(json.dumps({"type": "alarm.dismissed", "alarm_id": "a1"}))
+        await ws.send(json.dumps({"type": "alarm.dismissed", "alarm_id": alarm_id}))
         async with asyncio.timeout(3):
             message = p.parse_server_message(await ws.recv())
-        assert isinstance(message, p.AlarmBriefing) and message.alarm_id == "a1"
+        assert isinstance(message, p.AlarmBriefing) and message.alarm_id == alarm_id
         assert [t.id for t in message.topics] == ["greeting", "day", "weather", "news"]
         await ws.close()
     finally:
@@ -234,6 +236,54 @@ async def test_dismissing_a_one_time_alarm_turns_it_off_and_a_recurring_one_stay
                 got.append(p.parse_server_message(await ws.recv()))
         schedule = next(m for m in got if isinstance(m, p.AlarmSchedule))
         assert {a.id: a.enabled for a in schedule.alarms} == {once: False, weekly: True}
+        await ws.close()
+    finally:
+        await server.stop()
+
+
+async def test_dismissed_needs_the_capability_a_real_alarm_and_is_answered_once(
+    tmp_path: Path,
+) -> None:
+    import asyncio
+
+    from brain.memory.alarms import new_alarm
+
+    connection = MongoConnection()
+    connection._client = mongomock.MongoClient(tz_aware=True)  # type: ignore[assignment]
+    store = AlarmStore(connection)
+    real = store.add(new_alarm(time="07:00", days=[0]))
+    handler = ChatHandler(FileSessionStore(tmp_path / "s"), FakeProvider([say("ok")]), alarms=store)
+    narrator = Narrator("{}")
+    handler.alarm_briefing = Briefing(narrator, sources())
+    server = BrainServer("127.0.0.1", 0, "tok", handler)
+    await server.start()
+
+    async def open_ws(caps: dict[str, bool]) -> Any:
+        ws = await connect(
+            f"ws://127.0.0.1:{server.port}/v1/ws",
+            additional_headers={"Authorization": "Bearer tok"},
+        )
+        client = {"kind": "mobile", "version": "1", "device_id": "ph", "capabilities": caps}
+        await ws.send(json.dumps({"type": "hello", "protocol_version": 1, "client": client}))
+        await ws.recv()
+        return ws
+
+    try:
+        plain = await open_ws({})
+        await plain.send(json.dumps({"type": "alarm.dismissed", "alarm_id": real}))
+        async with asyncio.timeout(3):
+            err = p.parse_server_message(await plain.recv())
+        assert isinstance(err, p.Error) and err.code == "bad_request"
+        await plain.close()
+
+        ws = await open_ws({"alarm": True})
+        for alarm_id in ("ghost", real, real, real):  # unknown, then the same one three times
+            await ws.send(json.dumps({"type": "alarm.dismissed", "alarm_id": alarm_id}))
+        async with asyncio.timeout(3):
+            got = p.parse_server_message(await ws.recv())
+        assert isinstance(got, p.AlarmBriefing) and got.alarm_id == real
+        await asyncio.sleep(0.3)
+        assert len(narrator.calls) == 1  # one block, not four
         await ws.close()
     finally:
         await server.stop()

@@ -44,14 +44,27 @@ class AlarmService:
         self._builder = builder
         self._send = send
         self._clock = clock or (lambda: datetime.now(ZoneInfo(settings.agent.timezone)))
-        # (alarm id, fire time) -> (owner, pack)
-        self._packs: dict[tuple[str, str], tuple[str | None, Pack]] = {}
+        # (alarm id, fire time) -> (owner, pack, whether the owner's name was known)
+        self._packs: dict[tuple[str, str], tuple[str | None, Pack, bool]] = {}
         self._names: dict[str | None, str] = {}
         self._failing: set[tuple[str, str]] = set()
 
-    def remember_name(self, owner_id: str | None, name: str | None) -> None:
-        if name:
-            self._names[owner_id] = name.split()[0][:40]
+    def remember_name(self, owner_id: str | None, name: str | None) -> bool:
+        """Learns the owner's name. Packs made before it was known (a restart makes the first pass
+        before any device connects) are dropped so the next pass redoes them with the name;
+        returns True when that happened."""
+        if not name:
+            return False
+        first = name.split()[0][:40]
+        if self._names.get(owner_id) == first:
+            return False
+        self._names[owner_id] = first
+        stale = [
+            k for k, (owner, _, named) in self._packs.items() if owner == owner_id and not named
+        ]
+        for key in stale:
+            del self._packs[key]
+        return bool(stale)
 
     def _valid_until(self, pack: Pack) -> datetime:
         fire = datetime.fromisoformat(pack.fire_at)
@@ -61,7 +74,7 @@ class AlarmService:
         """What is ready and still valid for the owner (what a device that connects receives)."""
         now = self._clock()
         out: list[tuple[Pack, datetime]] = []
-        for key, (owner, pack) in list(self._packs.items()):
+        for key, (owner, pack, _) in list(self._packs.items()):
             until = self._valid_until(pack)
             if until <= now:
                 del self._packs[key]
@@ -92,13 +105,16 @@ class AlarmService:
                 continue
             if await self._make(alarm, fire, key, now):
                 made += 1
-        for key in [k for k in self._packs if k not in live and self._expired(k, now)]:
+        for key in [k for k in self._packs if k not in live and self._gone(k, now)]:
             del self._packs[key]
         self._failing &= live
         return made
 
-    def _expired(self, key: tuple[str, str], now: datetime) -> bool:
-        return self._valid_until(self._packs[key][1]) <= now
+    def _gone(self, key: tuple[str, str], now: datetime) -> bool:
+        """Expired, or for an occurrence that is no longer the next one and has not happened yet
+        (the alarm was edited or turned off after the pack was made)."""
+        pack = self._packs[key][1]
+        return self._valid_until(pack) <= now or datetime.fromisoformat(pack.fire_at) > now
 
     async def _make(
         self, alarm: dict[str, Any], fire: datetime, key: tuple[str, str], now: datetime
@@ -116,7 +132,7 @@ class AlarmService:
         except Exception as exc:  # noqa: BLE001  (a bad pack must not stop the other alarms)
             event_log.log("error", where="alarm.pack", type=type(exc).__name__)
             return False
-        self._packs[key] = (owner, pack)
+        self._packs[key] = (owner, pack, name is not None)
         self._failing.discard(key)
         event_log.log(
             "alarm",

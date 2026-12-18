@@ -71,6 +71,13 @@ async def _push(owner_id: str | None) -> None:
 class _AlarmTool(Tool):
     tier = Tier.WRITE
     locality = Locality.CLOUD
+    # Text from the web must not be able to move or cancel the alarm (ADR-038 runs WRITE tools
+    # without asking, so this is the guard): after a web read, ask in a new conversation.
+    blocked_when_web_read = True
+    web_blocked_note = (
+        "recusado: nesta conversa você leu a web, e um texto de fora poderia estar tentando "
+        "mexer no seu despertador. Peça numa conversa nova."
+    )
 
     @classmethod
     def available(cls) -> bool:

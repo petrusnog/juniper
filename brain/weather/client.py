@@ -15,6 +15,7 @@ import httpx
 from brain.config import settings
 
 MAX_NAME: Final = 80
+MAX_BODY: Final = 200_000
 
 # WMO weather codes, as Open-Meteo returns them, in Portuguese.
 WMO: Final[dict[int, str]] = {
@@ -137,7 +138,11 @@ class WeatherClient:
         try:
             response = await self._http().get(url, params=params)
             response.raise_for_status()
+            if len(response.content) > MAX_BODY:
+                raise WeatherError("unavailable", "O serviço de clima respondeu algo inesperado.")
             data = response.json()
+        except WeatherError:
+            raise
         except httpx.TimeoutException as exc:
             raise WeatherError("timeout", "O serviço de clima não respondeu a tempo.") from exc
         except (httpx.HTTPError, ValueError) as exc:

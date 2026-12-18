@@ -259,3 +259,8 @@ async def test_sync_delivers_the_ready_packs_and_new_ones_are_pushed(
         await ws.close()
     finally:
         await server.stop()
+
+
+def test_web_text_cannot_move_or_cancel_an_alarm() -> None:
+    assert AlarmSet.blocked_when_web_read and AlarmCancel.blocked_when_web_read
+    assert "despertador" in AlarmSet.web_blocked_note and not AlarmList.__dict__.get("x")

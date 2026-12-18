@@ -31,6 +31,7 @@
       "description": "O alarme foi desligado; o cérebro responde com o bloco da manhã.",
       "properties": {
         "alarm_id": {
+          "maxLength": 64,
           "title": "Alarm Id",
           "type": "string"
         },

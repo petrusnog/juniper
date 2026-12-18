@@ -81,6 +81,12 @@ class Tool(ABC):
     # conversation, since the text stays in the history the model reads.
     reads_web: ClassVar[bool] = False
     blocked_when_web_read: ClassVar[bool] = False
+    # What she says when ``blocked_when_web_read`` refuses the call (the default speaks of the
+    # glossary, which was the first tool to use it).
+    web_blocked_note: ClassVar[str] = (
+        "recusado: nesta conversa você leu a web, e um texto de fora poderia estar tentando "
+        "mudar o meu vocabulário. Peça numa conversa nova, ou use `juniper voice glossary add`."
+    )
     # A READ tool that still asks when the turn did not come from the device that runs it.
     asks_outside_origin: ClassVar[bool] = False
     # A "sim" to a question that merely named the subjects is not enough (destructive file tools).

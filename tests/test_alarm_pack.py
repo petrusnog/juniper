@@ -239,3 +239,27 @@ async def test_a_failing_send_does_not_lose_the_pack(store: AlarmStore) -> None:
 def test_the_window_is_configurable() -> None:
     assert settings.alarm.prepare_lead_hours == 14 and settings.alarm.pack_valid_minutes == 180
     assert timedelta(hours=settings.alarm.prepare_lead_hours) > timedelta(hours=1)
+
+
+async def test_a_pack_made_before_the_name_was_known_is_redone_with_it(store: AlarmStore) -> None:
+    store.add(new_alarm(time="07:00", days=[], owner_id="ana"))
+    llm, sent = ScriptedLLM(ANSWER), []
+    svc = service(store, llm, Clock(at("2026-12-18T20:00:00")), sent)
+    assert await svc.tick() == 1  # a restart: the first pass runs before any device connects
+    assert "Ana" not in (llm.calls[0][1].content or "")
+    assert svc.remember_name("ana", "Ana Souza") is True  # the device connects and says who
+    assert svc.pending_for("ana") == []  # the nameless pack is gone
+    assert await svc.tick() == 1 and "Ana" in (llm.calls[1][1].content or "")
+    assert svc.remember_name("ana", "Ana") is False  # nothing new to learn
+
+
+async def test_an_edited_alarm_drops_the_pack_of_the_old_time(store: AlarmStore) -> None:
+    alarm_id = store.add(new_alarm(time="07:00", days=[], owner_id="ana"))
+    llm, sent = ScriptedLLM(ANSWER), []
+    clock = Clock(at("2026-12-18T20:00:00"))
+    svc = service(store, llm, clock, sent)
+    await svc.tick()
+    store.update("ana", alarm_id, {"time": "06:00"})
+    await svc.tick()
+    fires = sorted(pack.fire_at for pack, _ in svc.pending_for("ana"))
+    assert fires == ["2026-12-19T06:00:00-03:00"]

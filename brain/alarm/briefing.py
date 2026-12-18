@@ -113,7 +113,8 @@ class News:
         headlines = await ctx.sources.news(settings.alarm.news_query)
         if not headlines.strip():
             raise LookupError("sem notícias")
-        return f"{UNTRUSTED}\n{headlines}\n</conteudo_web>"
+        safe = headlines.replace("<", " ").replace(">", " ")  # no tag can close the wrapper
+        return f"{UNTRUSTED}\n{safe}\n</conteudo_web>"
 
 
 # Add a topic here (and put its id in ``alarm.briefing_topics``): nothing else changes.

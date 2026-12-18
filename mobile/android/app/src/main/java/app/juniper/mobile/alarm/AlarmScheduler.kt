@@ -24,6 +24,14 @@ object AlarmScheduler {
 
   /** Reads the stored schedule and sets (or cancels) the system alarm. Safe to call any time. */
   fun reschedule(context: Context) {
+    try {
+      rescheduleUnsafe(context)
+    } catch (e: Exception) {
+      // a bad schedule must not crash a receiver (the next sync from the brain fixes it)
+    }
+  }
+
+  private fun rescheduleUnsafe(context: Context) {
     val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val next = AlarmStore.schedule(context)?.let { NextFire.next(it) }
     if (next == null) {
