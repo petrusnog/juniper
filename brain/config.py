@@ -458,6 +458,12 @@ class AlarmSettings(BaseModel):
     phrases: int = Field(default=8, ge=4, le=12)
     # Quanto tempo depois do disparo o pacote ainda vale para o aparelho.
     pack_valid_minutes: int = Field(default=180, ge=10, le=1440)
+    # O bloco da manhã (depois de desligar): quais tópicos, em que ordem.
+    briefing_topics: list[str] = Field(
+        default_factory=lambda: ["greeting", "day", "weather", "news"]
+    )
+    topic_timeout_seconds: float = Field(default=20.0, ge=2.0, le=120.0)
+    news_query: str = "principais notícias de hoje no Brasil"
 
 
 class ToolsSettings(BaseModel):

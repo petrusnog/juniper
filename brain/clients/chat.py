@@ -58,6 +58,7 @@ from brain.trace import message_trace, quote
 from brain.weather import locations
 
 if TYPE_CHECKING:
+    from brain.alarm.briefing import Briefing
     from brain.alarm.pack import Pack
     from brain.alarm.service import AlarmService
     from brain.memory.alarms import AlarmStore
@@ -220,6 +221,7 @@ class ChatHandler:
         self._alarms = alarms
         self._alarm_conns: set[Connection] = set()
         self.alarm_service: AlarmService | None = None  # set by `open_chat_handler`
+        self.alarm_briefing: Briefing | None = None  # idem
         # Where `/vazou` reports go (T-167), and the audit records they point at; None = no MongoDB.
         self._reports = leak_reports
         self._audit = leak_audit
@@ -316,8 +318,9 @@ class ChatHandler:
         elif isinstance(message, p.AlarmSync):
             await self._alarm_sync(conn, message)
         elif isinstance(message, p.AlarmDismissed):
-            # The morning block answers this (T-254); until then it is only recorded.
             event_log.log("alarm", action="dismissed", alarm=message.alarm_id[:8])
+            if self.alarm_briefing is not None:
+                conn.spawn(self._alarm_briefing(conn, message))
         elif message.type == "memory.request":
             # Pode demorar (o 1º uso carrega o modelo de embeddings): não trava o heartbeat.
             conn.spawn(self._memory_request(conn, message))
@@ -373,6 +376,23 @@ class ChatHandler:
         if self.alarm_service is not None:
             for pack, until in self.alarm_service.pending_for(owner):
                 await conn.send(_pack_message(pack, until))
+
+    async def _alarm_briefing(self, conn: Connection, message: p.AlarmDismissed) -> None:
+        """The morning block: the topics in order, worded for speech (never an exception)."""
+        assert self.alarm_briefing is not None
+        from brain.core.clock import now
+
+        name = conn.principal.name.split()[0] if conn.principal and conn.principal.name else None
+        topics = await self.alarm_briefing.build(name, now())
+        await conn.send(
+            p.AlarmBriefing(
+                alarm_id=message.alarm_id,
+                topics=[
+                    p.BriefingTopicResult(id=t.id, title=t.title, text=t.text, ok=t.ok)
+                    for t in topics
+                ],
+            )
+        )
 
     async def send_alarm_pack(self, owner_id: str | None, pack: Pack, until: datetime) -> None:
         """A new pack: to every open device of that owner that fires alarms."""
@@ -1078,6 +1098,41 @@ def _pack_message(pack: Pack, until: datetime) -> p.AlarmPack:
     )
 
 
+def _open_briefing(provider: LLMProvider, v2: Any) -> Briefing:
+    """The morning block (ADR-040): where each topic gets its facts, and her mood to say them."""
+    from brain.alarm.briefing import Briefing, Sources
+    from brain.tools import weather as weather_tools
+    from brain.tools import web as web_tools
+    from brain.tools.google_calendar import ListEvents
+    from brain.web.search import SearchError
+
+    async def calendar(moment: datetime) -> str:
+        result = await ListEvents().run(start_date=moment.date().isoformat())
+        if not result.success:
+            raise LookupError(result.error or "agenda indisponível")
+        return result.output
+
+    async def weather() -> str:
+        return await weather_tools.forecast_text(None, 1)
+
+    async def news(query: str) -> str:
+        try:
+            _, found = await web_tools.router().search(query, 5)
+        except SearchError as exc:
+            raise LookupError(exc.message) from exc
+        return "\n".join(f"- {r.title}: {r.snippet}" for r in found)
+
+    async def mood() -> str:
+        if v2 is None:
+            return ""
+        blocks = await v2.context.preview("como você está se sentindo agora")
+        return "\n\n".join(
+            text for name, text in blocks if name in ("estado", "voz", "personalidade")
+        )
+
+    return Briefing(provider, Sources(calendar, weather, news), mood)
+
+
 def _open_alarm_service(
     alarm_store: AlarmStore, provider: LLMProvider, v2: Any, handler: ChatHandler
 ) -> AlarmService:
@@ -1204,6 +1259,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     if alarm_store is not None and settings.alarm.enabled:
         handler.alarm_service = _open_alarm_service(alarm_store, router, v2, handler)
         alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
+        handler.alarm_briefing = _open_briefing(router, v2)
     from brain.dashboard.sources import Sources
 
     handler.sources = Sources(

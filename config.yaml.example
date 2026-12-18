@@ -157,3 +157,6 @@ alarm:
   tick_minutes: 5          # de quanto em quanto tempo ele confere
   phrases: 8               # frases de despertar por pacote (4 a 12)
   pack_valid_minutes: 180  # validade do pacote depois do disparo
+  briefing_topics: [greeting, day, weather, news]  # bloco da manhã, na ordem em que ela diz
+  topic_timeout_seconds: 20
+  news_query: "principais notícias de hoje no Brasil"
