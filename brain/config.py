@@ -437,6 +437,35 @@ class WebSettings(BaseModel):
     fetch: WebFetchSettings = Field(default_factory=WebFetchSettings)
 
 
+class WeatherSettings(BaseModel):
+    """Clima e previsão pela Open-Meteo (ADR-040): API aberta, sem chave."""
+
+    enabled: bool = True
+    timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+    forecast_days: int = Field(default=3, ge=1, le=7)
+    geocoding_url: str = "https://geocoding-api.open-meteo.com/v1/search"
+    forecast_url: str = "https://api.open-meteo.com/v1/forecast"
+
+
+class AlarmSettings(BaseModel):
+    """O despertador (ADR-040)."""
+
+    enabled: bool = True
+    # Quantas horas antes do disparo o cérebro prepara o pacote (música e frases).
+    prepare_lead_hours: float = Field(default=14.0, ge=1.0, le=48.0)
+    # De quanto em quanto tempo ele confere se há pacote a preparar.
+    tick_minutes: float = Field(default=5.0, ge=1.0, le=60.0)
+    phrases: int = Field(default=8, ge=4, le=12)
+    # Quanto tempo depois do disparo o pacote ainda vale para o aparelho.
+    pack_valid_minutes: int = Field(default=180, ge=10, le=1440)
+    # O bloco da manhã (depois de desligar): quais tópicos, em que ordem.
+    briefing_topics: list[str] = Field(
+        default_factory=lambda: ["greeting", "day", "weather", "news"]
+    )
+    topic_timeout_seconds: float = Field(default=20.0, ge=2.0, le=120.0)
+    news_query: str = "principais notícias de hoje no Brasil"
+
+
 class ToolsSettings(BaseModel):
     """Configuração agregada das tools."""
 
@@ -1095,6 +1124,8 @@ class Settings(BaseSettings):
     app_update: AppUpdateSettings = Field(default_factory=AppUpdateSettings)
     metadocs: MetadocsSettings = Field(default_factory=MetadocsSettings)
     web: WebSettings = Field(default_factory=WebSettings)
+    weather: WeatherSettings = Field(default_factory=WeatherSettings)
+    alarm: AlarmSettings = Field(default_factory=AlarmSettings)
 
     # Segredos (sempre via env)
     groq_api_key: SecretStr | None = Field(default=None, alias="JUNIPER_GROQ_API_KEY")

@@ -19,6 +19,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from brain.auth.context import current_client, current_role, current_user
@@ -54,8 +55,13 @@ from brain.tools.channel import (
 from brain.tools.registry import ToolRegistry
 from brain.tools.registry import registry as default_registry
 from brain.trace import message_trace, quote
+from brain.weather import locations
 
 if TYPE_CHECKING:
+    from brain.alarm.briefing import Briefing
+    from brain.alarm.pack import Pack
+    from brain.alarm.service import AlarmService
+    from brain.memory.alarms import AlarmStore
     from brain.memory.leak_audit import LeakAuditStore, LeakReportStore
     from brain.memory.v2.context import V2Context
     from brain.voice.services import VoiceServices
@@ -65,6 +71,8 @@ logger = logging.getLogger(__name__)
 TURN_TIMEOUT_SECONDS: Final = 120.0
 """Tempo total de um turno (ADR-012, seção 11). Passou disso, o turno acaba com erro."""
 SHUTDOWN_GRACE_SECONDS: Final = 10.0
+DISMISS_WINDOW: Final = 60.0
+"""The same `alarm.dismissed` inside this window is answered once (it costs a model call)."""
 CANCEL_WAIT_SECONDS: Final = 2.0
 DEFAULT_LIST_LIMIT: Final = 50
 
@@ -208,8 +216,15 @@ class ChatHandler:
         leak_sink: Callable[[dict[str, Any]], Any] | None = None,
         leak_reports: LeakReportStore | None = None,
         leak_audit: LeakAuditStore | None = None,
+        alarms: AlarmStore | None = None,
     ) -> None:
         self._store = store
+        # The wake-up alarms (ADR-040) and the open connections of devices that fire them.
+        self._alarms = alarms
+        self._alarm_conns: set[Connection] = set()
+        self.alarm_service: AlarmService | None = None  # set by `open_chat_handler`
+        self.alarm_briefing: Briefing | None = None  # idem
+        self._dismissed: dict[tuple[str | None, str], float] = {}
         # Where `/vazou` reports go (T-167), and the audit records they point at; None = no MongoDB.
         self._reports = leak_reports
         self._audit = leak_audit
@@ -258,6 +273,8 @@ class ChatHandler:
                 event_log.log("error", where="chat.resume", type=type(exc).__name__)
         resumed = conversation is not None
         conversation = conversation or self._new_conversation()
+        if conn.capabilities.get("alarm"):
+            self._alarm_conns.add(conn)
         await self._attach(conn, conversation)
         return p.WelcomeSession(
             id=conversation.id, resumed=resumed, turns=count_turns(conversation.agent.session)
@@ -301,6 +318,11 @@ class ChatHandler:
             ),
         ):
             await self._voice_message(conn, message)
+        elif isinstance(message, p.AlarmSync):
+            await self._alarm_sync(conn, message)
+        elif isinstance(message, p.AlarmDismissed):
+            event_log.log("alarm", action="dismissed", alarm=message.alarm_id[:8])
+            conn.spawn(self._alarm_dismissed(conn, message))
         elif message.type == "memory.request":
             # Pode demorar (o 1º uso carrega o modelo de embeddings): não trava o heartbeat.
             conn.spawn(self._memory_request(conn, message))
@@ -311,11 +333,135 @@ class ChatHandler:
             )
 
     async def close(self, conn: Connection) -> None:
+        self._alarm_conns.discard(conn)
         self.executors.unregister(conn)
         session = self._voices.pop(conn.id, None)
         if session is not None:
             await session.end("server", notify=False)
         await self._release(conn)
+
+    # --- despertador (ADR-040) ---
+
+    async def _schedule_for(self, owner_id: str | None) -> p.AlarmSchedule:
+        """All of the owner's alarms; an unreachable store is an empty schedule, not an error."""
+        from brain.memory.alarms import public
+
+        found: list[dict[str, Any]] = []
+        if self._alarms is not None:
+            try:
+                found = await asyncio.to_thread(self._alarms.list, owner_id)
+            except MemoryUnavailableError as exc:
+                event_log.log("error", where="chat.alarm_schedule", type=type(exc).__name__)
+        return p.AlarmSchedule(
+            timezone=settings.agent.timezone,
+            alarms=[p.AlarmInfo(**public(alarm)) for alarm in found],
+        )
+
+    async def _alarm_sync(self, conn: Connection, message: p.AlarmSync) -> None:
+        """The device asks for its schedule (on connect and after a restart)."""
+        if not conn.capabilities.get("alarm"):
+            await conn.send(
+                p.Error.from_code("bad_request", "Este aparelho não anunciou a capacidade alarm.")
+            )
+            return
+        self._alarm_conns.add(conn)
+        owner = conn.principal.user_id if conn.principal else None
+        if self.alarm_service is not None:
+            learned = self.alarm_service.remember_name(
+                owner, conn.principal.name if conn.principal else None
+            )
+            if learned:  # packs made before the name was known are redone now
+                self._spawn_alarm_tick()
+        if message.location is not None:
+            # Coarse and in memory only: never to the long-term memory, the log or the database.
+            where = message.location
+            locations.set(
+                owner, city=where.city, latitude=where.latitude, longitude=where.longitude
+            )
+        await conn.send(await self._schedule_for(owner))
+        if self.alarm_service is not None:
+            for pack, until in self.alarm_service.pending_for(owner):
+                await conn.send(_pack_message(pack, until))
+
+    async def _alarm_dismissed(self, conn: Connection, message: p.AlarmDismissed) -> None:
+        """The alarm was turned off: a one-time alarm is done, and the morning block follows."""
+        owner = conn.principal.user_id if conn.principal else None
+        if not conn.capabilities.get("alarm"):
+            await conn.send(
+                p.Error.from_code("bad_request", "Este aparelho não anunciou a capacidade alarm.")
+            )
+            return
+        moment = time.monotonic()
+        if (
+            moment - self._dismissed.get((owner, message.alarm_id), -DISMISS_WINDOW)
+            < DISMISS_WINDOW
+        ):
+            return  # the same alarm turned off again: the block is already on its way
+        self._dismissed[(owner, message.alarm_id)] = moment
+        if len(self._dismissed) > 200:
+            self._dismissed = {
+                k: v for k, v in self._dismissed.items() if moment - v < DISMISS_WINDOW
+            }
+        found: dict[str, Any] | None = None
+        if self._alarms is not None:
+            try:
+                found = await asyncio.to_thread(self._alarms.get, owner, message.alarm_id)
+                if found is not None and not found.get("days") and found.get("enabled"):
+                    await asyncio.to_thread(
+                        self._alarms.update, owner, str(found["_id"]), {"enabled": False}
+                    )
+                    await self.notify_alarms(owner)
+            except Exception as exc:  # noqa: BLE001
+                event_log.log("error", where="chat.alarm_dismissed", type=type(exc).__name__)
+        if self.alarm_briefing is not None and (found is not None or self._alarms is None):
+            await self._alarm_briefing(conn, message)
+
+    async def _alarm_briefing(self, conn: Connection, message: p.AlarmDismissed) -> None:
+        """The morning block: the topics in order, worded for speech (never an exception)."""
+        assert self.alarm_briefing is not None
+        from brain.core.clock import now
+
+        name = conn.principal.name.split()[0] if conn.principal and conn.principal.name else None
+        topics = await self.alarm_briefing.build(name, now())
+        await conn.send(
+            p.AlarmBriefing(
+                alarm_id=message.alarm_id,
+                topics=[
+                    p.BriefingTopicResult(id=t.id, title=t.title, text=t.text, ok=t.ok)
+                    for t in topics
+                ],
+            )
+        )
+
+    async def send_alarm_pack(self, owner_id: str | None, pack: Pack, until: datetime) -> None:
+        """A new pack: to every open device of that owner that fires alarms."""
+        message = _pack_message(pack, until)
+        for conn in list(self._alarm_conns):
+            if (conn.principal.user_id if conn.principal else None) == owner_id:
+                with contextlib.suppress(Exception):  # one bad socket must not starve the others
+                    await conn.send(message)
+
+    async def notify_alarms(self, owner_id: str | None) -> None:
+        """The schedule changed: push it to every open device of that owner that fires alarms."""
+        targets = [
+            c
+            for c in list(self._alarm_conns)
+            if (c.principal.user_id if c.principal else None) == owner_id
+        ]
+        if not targets:
+            return
+        schedule = await self._schedule_for(owner_id)
+        for conn in targets:
+            with contextlib.suppress(Exception):  # one bad socket must not starve the others
+                await conn.send(schedule)
+        self._spawn_alarm_tick()  # a new or edited alarm close to its time gets its pack now
+
+    def _spawn_alarm_tick(self) -> None:
+        if self.alarm_service is None:
+            return
+        task = asyncio.get_running_loop().create_task(self.alarm_service.tick())
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
     async def warm_up(self, retry_seconds: float = 30.0) -> None:
         """Deixa o modelo de embeddings pronto (baixa na primeira vez). Roda em segundo plano.
@@ -987,6 +1133,87 @@ def _registered_names() -> list[str]:
     return [user.name for user in UserStore().list_users() if user.active]
 
 
+def _pack_message(pack: Pack, until: datetime) -> p.AlarmPack:
+    track = None
+    if pack.track is not None:
+        t = pack.track
+        track = p.AlarmTrack(video_id=t.video_id, title=t.title, artist=t.artist, url=t.url)
+    return p.AlarmPack(
+        alarm_id=pack.alarm_id,
+        fire_at=pack.fire_at,
+        track=track,
+        phrases=pack.phrases,
+        expires_at=until.isoformat(),
+    )
+
+
+def _open_briefing(provider: LLMProvider, v2: Any) -> Briefing:
+    """The morning block (ADR-040): where each topic gets its facts, and her mood to say them."""
+    from brain.alarm.briefing import Briefing, Sources
+    from brain.tools import weather as weather_tools
+    from brain.tools import web as web_tools
+    from brain.tools.google_calendar import ListEvents
+    from brain.web.search import SearchError
+
+    async def calendar(moment: datetime) -> str:
+        result = await ListEvents().run(start_date=moment.date().isoformat())
+        if not result.success:
+            raise LookupError(result.error or "agenda indisponível")
+        return result.output
+
+    async def weather() -> str:
+        return await weather_tools.forecast_text(None, 1)
+
+    async def news(query: str) -> str:
+        try:
+            _, found = await web_tools.router().search(query, 5)
+        except SearchError as exc:
+            raise LookupError(exc.message) from exc
+        return "\n".join(f"- {r.title}: {r.snippet}" for r in found)
+
+    async def mood() -> str:
+        if v2 is None:
+            return ""
+        blocks = await v2.context.preview("como você está se sentindo agora")
+        return "\n\n".join(
+            text for name, text in blocks if name in ("estado", "voz", "personalidade")
+        )
+
+    return Briefing(provider, Sources(calendar, weather, news), mood)
+
+
+def _open_alarm_service(
+    alarm_store: AlarmStore, provider: LLMProvider, v2: Any, handler: ChatHandler
+) -> AlarmService:
+    """The pack loop of the alarms (ADR-040): what she knows about him, his taste, the music."""
+    from brain.alarm.pack import PackBuilder
+    from brain.alarm.service import AlarmService
+    from brain.tools import music as music_tools
+
+    async def context() -> str:
+        if v2 is None:
+            return ""
+        blocks = await v2.context.preview("o gosto musical e o jeito de acordar do usuário")
+        return "\n\n".join(text for _, text in blocks)
+
+    def taste() -> str:
+        if not music_tools.taste_enabled():
+            return ""
+        summary = music_tools.taste_book().summary()
+        if not summary.artists:
+            return ""
+        return "Artistas que ele mais ouve: " + ", ".join(name for name, _ in summary.artists)
+
+    builder = PackBuilder(
+        provider,
+        music_tools.provider if music_tools.enabled() else None,
+        context,
+        taste,
+        settings.alarm.phrases,
+    )
+    return AlarmService(alarm_store, builder, handler.send_alarm_pack)
+
+
 @contextlib.asynccontextmanager
 async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     """Monta o que o servidor precisa (LLM, sessões, memória) e solta tudo ao sair.
@@ -1004,16 +1231,19 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     from brain.memory.stores import (
         close_session_store,
         open_activity,
+        open_alarm_store,
         open_issue_store,
         open_leak_audit,
         open_leak_reports,
         open_session_store,
     )
     from brain.memory.v2 import open_v2_runtime
+    from brain.tools import alarms as alarm_tools
     from brain.tools import glossary as glossary_tools
     from brain.tools import issues as issue_tools
     from brain.tools import memory as memory_tools
     from brain.tools import music as music_tools
+    from brain.tools import weather as weather_tools
     from brain.tools import web as web_tools
     from brain.tools.registry import registry
     from brain.voice.glossary_store import GlossaryStore
@@ -1044,6 +1274,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     memory_tools.bind(memory)
     issue_store = open_issue_store(store)
     issue_tools.bind(issue_store)
+    alarm_store = open_alarm_store(store)
     # Memória V2: the durable transcript the nightly pass reads (None when the V2 is off).
     v2 = open_v2_runtime(memory.embedder if memory is not None else None, memory_llm)
     voice_services = open_voice_services() if settings.voice.enabled else None
@@ -1070,7 +1301,13 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         leak_sink=leak_audit.add if leak_audit is not None else None,
         leak_reports=open_leak_reports(store),
         leak_audit=leak_audit,
+        alarms=alarm_store,
     )
+    alarm_tools.bind(alarm_store, handler.notify_alarms)
+    alarm_loop: asyncio.Task[None] | None = None
+    if alarm_store is not None and settings.alarm.enabled:
+        handler.alarm_service = _open_alarm_service(alarm_store, router, v2, handler)
+        handler.alarm_briefing = _open_briefing(router, v2)
     from brain.dashboard.sources import Sources
 
     handler.sources = Sources(
@@ -1088,21 +1325,27 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     )
     warm_up = asyncio.get_running_loop().create_task(handler.warm_up())
     try:
+        if handler.alarm_service is not None:
+            alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
         if activity is not None:
             activity_recorder.start(activity.add)  # Observabilidade V2: o que ela fez, em frases
         yield handler
     finally:
         warm_up.cancel()
-        await asyncio.gather(warm_up, return_exceptions=True)
+        if alarm_loop is not None:
+            alarm_loop.cancel()
+        await asyncio.gather(warm_up, *([alarm_loop] if alarm_loop else []), return_exceptions=True)
         await handler.shutdown()
         activity_recorder.stop()
         if v2 is not None:
             v2.close()
         memory_tools.bind(None)
         issue_tools.bind(None)
+        alarm_tools.bind(None)
         glossary_tools.bind(None)
         await music_tools.close()
         await web_tools.close()
+        await weather_tools.close()
         if voice_services is not None:
             await voice_services.aclose()
         if memory is not None:

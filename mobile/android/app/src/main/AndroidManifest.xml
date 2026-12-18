@@ -18,6 +18,14 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Display over other apps": lets the music open while the app is in the background -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Alarm clock (ADR-040): rings with the phone asleep, opens over the lock screen, after reboot -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Coarse position (city) for the weather in the morning block; asked once, never required -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- usesCleartextTraffic="true": the brain speaks ws:// and is only reachable inside the
          Tailscale tunnel (WireGuard), which encrypts the traffic (ADR-013, ADR-022). -->
@@ -52,6 +60,19 @@
         <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
       </activity>
       <receiver android:name=".update.UpdateResultReceiver" android:exported="false" />
+      <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
+      <receiver android:name=".alarm.BootReceiver" android:exported="false">
+        <intent-filter>
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+          <action android:name="android.intent.action.TIME_SET" />
+        </intent-filter>
+      </receiver>
+      <service
+        android:name=".alarm.AlarmService"
+        android:exported="false"
+        android:foregroundServiceType="mediaPlayback" />
       <service
         android:name=".voice.VoiceService"
         android:exported="false"

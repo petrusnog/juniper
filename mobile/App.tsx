@@ -10,6 +10,7 @@ import {
 import { Text } from './src/theme/Text';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useBrain } from './src/app/useBrain';
+import { AlarmScreen } from './src/ui/AlarmScreen';
 import { isLaunchUrl } from './src/launch/VoiceLauncher';
 import { nativeLauncher } from './src/launch/nativeLauncher';
 import {
@@ -43,7 +44,8 @@ function Home({
   onConfigure: () => void;
 }) {
   const theme = useTheme();
-  const { chat, voice, launcher, state, reconnect } = useBrain(credentials);
+  const { chat, voice, launcher, alarm, alarmState, state, reconnect } =
+    useBrain(credentials);
   const [tab, setTab] = useState<Tab>('text');
   const [shortcut, setShortcut] = useState(
     credentials.shortcutNotification === true,
@@ -93,8 +95,19 @@ function Home({
     [credentials],
   );
 
-  if (chat === null || voice === null || launcher === null) {
+  if (chat === null || voice === null || launcher === null || alarm === null) {
     return <ActivityIndicator style={styles.center} />;
+  }
+  if (alarmState.phase !== 'idle') {
+    return (
+      <AlarmScreen
+        state={alarmState}
+        onDismiss={() => {
+          alarm.dismiss().catch(() => undefined);
+        }}
+        onClose={() => alarm.close()}
+      />
+    );
   }
   return (
     <View style={styles.fill}>

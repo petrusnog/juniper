@@ -1,5 +1,294 @@
 {
   "$defs": {
+    "AlarmBriefing": {
+      "description": "O bloco da manhã: os tópicos em ordem, para falar e exibir.",
+      "properties": {
+        "alarm_id": {
+          "title": "Alarm Id",
+          "type": "string"
+        },
+        "topics": {
+          "items": {
+            "$ref": "#/$defs/BriefingTopicResult"
+          },
+          "title": "Topics",
+          "type": "array"
+        },
+        "type": {
+          "const": "alarm.briefing",
+          "default": "alarm.briefing",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alarm_id"
+      ],
+      "title": "AlarmBriefing",
+      "type": "object"
+    },
+    "AlarmDismissed": {
+      "description": "O alarme foi desligado; o cérebro responde com o bloco da manhã.",
+      "properties": {
+        "alarm_id": {
+          "maxLength": 64,
+          "title": "Alarm Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "alarm.dismissed",
+          "default": "alarm.dismissed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alarm_id"
+      ],
+      "title": "AlarmDismissed",
+      "type": "object"
+    },
+    "AlarmInfo": {
+      "description": "Um alarme: o cérebro guarda a recorrência, o aparelho dispara.",
+      "properties": {
+        "days": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "time": {
+          "title": "Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "time"
+      ],
+      "title": "AlarmInfo",
+      "type": "object"
+    },
+    "AlarmLocation": {
+      "description": "Posição grosseira do aparelho; nunca gravada na memória nem no log.",
+      "properties": {
+        "city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latitude"
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Longitude"
+        }
+      },
+      "title": "AlarmLocation",
+      "type": "object"
+    },
+    "AlarmPack": {
+      "description": "O que o aparelho toca e fala no disparo de um alarme, preparado antes pelo cérebro.",
+      "properties": {
+        "alarm_id": {
+          "title": "Alarm Id",
+          "type": "string"
+        },
+        "expires_at": {
+          "title": "Expires At",
+          "type": "string"
+        },
+        "fire_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fire At"
+        },
+        "phrases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Phrases",
+          "type": "array"
+        },
+        "track": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AlarmTrack"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "alarm.pack",
+          "default": "alarm.pack",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alarm_id",
+        "expires_at"
+      ],
+      "title": "AlarmPack",
+      "type": "object"
+    },
+    "AlarmSchedule": {
+      "description": "Todos os alarmes do dono; o aparelho reagenda tudo ao receber (não é um delta).",
+      "properties": {
+        "alarms": {
+          "items": {
+            "$ref": "#/$defs/AlarmInfo"
+          },
+          "title": "Alarms",
+          "type": "array"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
+        "type": {
+          "const": "alarm.schedule",
+          "default": "alarm.schedule",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "timezone"
+      ],
+      "title": "AlarmSchedule",
+      "type": "object"
+    },
+    "AlarmSync": {
+      "description": "O aparelho pede o agendamento (e os pacotes pendentes) e informa onde está.",
+      "properties": {
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AlarmLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "alarm.sync",
+          "default": "alarm.sync",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "AlarmSync",
+      "type": "object"
+    },
+    "AlarmTrack": {
+      "properties": {
+        "artist": {
+          "default": "",
+          "title": "Artist",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "video_id": {
+          "title": "Video Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "video_id",
+        "title",
+        "url"
+      ],
+      "title": "AlarmTrack",
+      "type": "object"
+    },
+    "BriefingTopicResult": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "ok": {
+          "default": true,
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "text"
+      ],
+      "title": "BriefingTopicResult",
+      "type": "object"
+    },
     "ChatCancel": {
       "properties": {
         "turn_id": {
@@ -1962,6 +2251,11 @@
   },
   "discriminator": {
     "mapping": {
+      "alarm.briefing": "#/$defs/AlarmBriefing",
+      "alarm.dismissed": "#/$defs/AlarmDismissed",
+      "alarm.pack": "#/$defs/AlarmPack",
+      "alarm.schedule": "#/$defs/AlarmSchedule",
+      "alarm.sync": "#/$defs/AlarmSync",
       "chat.cancel": "#/$defs/ChatCancel",
       "chat.end": "#/$defs/ChatEnd",
       "chat.send": "#/$defs/ChatSend",
@@ -2134,6 +2428,12 @@
       "$ref": "#/$defs/VoiceEnd"
     },
     {
+      "$ref": "#/$defs/AlarmSync"
+    },
+    {
+      "$ref": "#/$defs/AlarmDismissed"
+    },
+    {
       "$ref": "#/$defs/Welcome"
     },
     {
@@ -2195,6 +2495,15 @@
     },
     {
       "$ref": "#/$defs/VoiceFallback"
+    },
+    {
+      "$ref": "#/$defs/AlarmSchedule"
+    },
+    {
+      "$ref": "#/$defs/AlarmPack"
+    },
+    {
+      "$ref": "#/$defs/AlarmBriefing"
     }
   ],
   "title": "Juniper client-brain protocol",
