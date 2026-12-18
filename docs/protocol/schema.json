@@ -137,6 +137,18 @@
           "title": "Expires At",
           "type": "string"
         },
+        "fire_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fire At"
+        },
         "phrases": {
           "items": {
             "type": "string"

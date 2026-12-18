@@ -447,6 +447,19 @@ class WeatherSettings(BaseModel):
     forecast_url: str = "https://api.open-meteo.com/v1/forecast"
 
 
+class AlarmSettings(BaseModel):
+    """O despertador (ADR-040)."""
+
+    enabled: bool = True
+    # Quantas horas antes do disparo o cérebro prepara o pacote (música e frases).
+    prepare_lead_hours: float = Field(default=14.0, ge=1.0, le=48.0)
+    # De quanto em quanto tempo ele confere se há pacote a preparar.
+    tick_minutes: float = Field(default=5.0, ge=1.0, le=60.0)
+    phrases: int = Field(default=8, ge=4, le=12)
+    # Quanto tempo depois do disparo o pacote ainda vale para o aparelho.
+    pack_valid_minutes: int = Field(default=180, ge=10, le=1440)
+
+
 class ToolsSettings(BaseModel):
     """Configuração agregada das tools."""
 
@@ -1106,6 +1119,7 @@ class Settings(BaseSettings):
     metadocs: MetadocsSettings = Field(default_factory=MetadocsSettings)
     web: WebSettings = Field(default_factory=WebSettings)
     weather: WeatherSettings = Field(default_factory=WeatherSettings)
+    alarm: AlarmSettings = Field(default_factory=AlarmSettings)
 
     # Segredos (sempre via env)
     groq_api_key: SecretStr | None = Field(default=None, alias="JUNIPER_GROQ_API_KEY")

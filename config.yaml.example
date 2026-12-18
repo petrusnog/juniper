@@ -149,3 +149,11 @@ weather:
   enabled: true
   timeout_seconds: 10
   forecast_days: 3       # 1 a 7
+
+alarm:
+  # Despertador (ADR-040): o cérebro prepara a música e as frases antes do alarme tocar no app.
+  enabled: true
+  prepare_lead_hours: 14   # quantas horas antes do disparo o pacote é feito
+  tick_minutes: 5          # de quanto em quanto tempo ele confere
+  phrases: 8               # frases de despertar por pacote (4 a 12)
+  pack_valid_minutes: 180  # validade do pacote depois do disparo

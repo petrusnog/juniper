@@ -369,6 +369,18 @@ A tool `weather` usa a Open-Meteo, sem chave ([ADR-040](../decisions/ADR-040.md)
 | `weather.geocoding_url` | `https://geocoding-api.open-meteo.com/v1/search` | Onde o nome da cidade vira um ponto. |
 | `weather.forecast_url` | `https://api.open-meteo.com/v1/forecast` | De onde vem a previsão. |
 
+## Despertador {#despertador}
+
+O cérebro prepara a música e as frases antes do alarme ([ADR-040](../decisions/ADR-040.md)).
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `alarm.enabled` | `true` | Liga a preparação dos pacotes (as tools de alarme dependem só do MongoDB). |
+| `alarm.prepare_lead_hours` | `14` | Quantas horas antes do disparo o pacote é feito (1 a 48). |
+| `alarm.tick_minutes` | `5` | De quanto em quanto tempo o cérebro confere se há pacote a preparar. |
+| `alarm.phrases` | `8` | Quantas frases de despertar por pacote (4 a 12). |
+| `alarm.pack_valid_minutes` | `180` | Quanto tempo depois do disparo o pacote ainda vale (10 a 1440). |
+
 ## Como adicionar uma opção {#adicionar}
 
 1. Crie ou altere o submodelo pydantic em `brain/config.py`.

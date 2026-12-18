@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -229,6 +230,32 @@ async def test_a_device_without_the_capability_is_told_and_gets_no_push(
         reply = await _next(ws)
         assert isinstance(reply, p.Error) and reply.code == "bad_request"
         await handler.notify_alarms(None)  # nobody to tell: no exception, no message
+        await ws.close()
+    finally:
+        await server.stop()
+
+
+async def test_sync_delivers_the_ready_packs_and_new_ones_are_pushed(
+    tmp_path: Path, store: AlarmStore
+) -> None:
+    from brain.alarm.pack import Pack, PackBuilder
+    from brain.alarm.service import AlarmService
+
+    handler = ChatHandler(FileSessionStore(tmp_path / "s"), FakeProvider([say("ok")]), alarms=store)
+    builder = PackBuilder(FakeProvider([]), None, phrases=8)  # type: ignore[arg-type]
+    handler.alarm_service = AlarmService(store, builder, handler.send_alarm_pack)
+    server = BrainServer("127.0.0.1", 0, TOKEN, handler)
+    await server.start()
+    try:
+        ws = await _connect(server, {"alarm": True})
+        await ws.send(json.dumps({"type": "alarm.sync"}))
+        assert isinstance(await _next(ws), p.AlarmSchedule)  # nothing ready: only the schedule
+        pack = Pack("a1", "2026-12-19T07:00:00-03:00", None, ["Bom dia!"])
+        until = datetime.fromisoformat("2026-12-19T10:00:00-03:00")
+        await handler.send_alarm_pack(None, pack, until)
+        got = await _next(ws)
+        assert isinstance(got, p.AlarmPack) and got.phrases == ["Bom dia!"]
+        await handler.send_alarm_pack("someone-else", pack, until)  # not this owner's device
         await ws.close()
     finally:
         await server.stop()

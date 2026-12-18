@@ -188,14 +188,15 @@ Mensagens do [ADR-040](../decisions/ADR-040.md), só para clientes que anunciam 
 |---|---|---|
 | cliente → servidor | `alarm.sync` | `location?` (`city?`, `latitude?`, `longitude?`; posição grosseira, nunca gravada) |
 | servidor → cliente | `alarm.schedule` | `timezone`, `alarms[]` (`id`, `time` `HH:MM`, `days` 0 segunda a 6 domingo, `label`, `enabled`) |
-| servidor → cliente | `alarm.pack` | `alarm_id`, `track?` (`video_id`, `title`, `artist`, `url`), `phrases[]`, `expires_at` |
+| servidor → cliente | `alarm.pack` | `alarm_id`, `fire_at?`, `track?` (`video_id`, `title`, `artist`, `url`), `phrases[]`, `expires_at` |
 | cliente → servidor | `alarm.dismissed` | `alarm_id` |
 | servidor → cliente | `alarm.briefing` | `alarm_id`, `topics[]` (`id`, `title`, `text`, `ok`) |
 
 - O `alarm.schedule` traz **todos** os alarmes do dono (não é um delta): o aparelho reagenda tudo ao recebê-lo. O servidor o envia em resposta a `alarm.sync` (o aparelho pede ao conectar e depois de reiniciar) e **a cada mudança** feita pelas tools `alarm_set` e `alarm_cancel`, para todos os aparelhos abertos do dono com a capacidade.
 - `alarm.sync` de um cliente sem a capacidade recebe `bad_request`.
 - A `location` do `alarm.sync` vira a posição do dono para a tool `weather` (clima pela Open-Meteo, [ADR-040](../decisions/ADR-040.md)): arredondada a duas casas decimais e guardada **só na memória do processo**, nunca em log, banco ou memória de longo prazo; depois de um reinício fica vazia até o próximo `alarm.sync`. Sem posição e sem cidade no pedido, a tool pede a cidade.
-- `alarm.pack` e `alarm.briefing` estão no contrato, mas o cérebro ainda não os envia (T-253 e T-254, [ADR-040](../decisions/ADR-040.md)). `alarm.dismissed` é aceito e só registrado.
+- O `alarm.pack` é feito pelo cérebro até `alarm.prepare_lead_hours` (14) antes de cada disparo, uma vez por ocorrência (`fire_at`), e enviado a todos os aparelhos abertos do dono; quem conecta depois recebe os pacotes prontos logo após o `alarm.schedule` do `alarm.sync`. Vale até `expires_at` (o disparo mais `alarm.pack_valid_minutes`). A música é a primeira candidata que a busca do YouTube acha (sem faixa, `track` vem vazio e o aparelho usa o toque padrão); as frases saem no tom do humor, ou são as fixas (`source` fallback) quando o modelo está fora. Os pacotes ficam só em memória: depois de um reinício o próximo ciclo os refaz.
+- `alarm.briefing` está no contrato, mas o cérebro ainda não o envia (T-254). `alarm.dismissed` é aceito e só registrado.
 
 ## Diário de mensagens {#trace}
 

@@ -729,6 +729,7 @@ class AlarmPack(_Message):
 
     type: Literal["alarm.pack"] = "alarm.pack"
     alarm_id: str
+    fire_at: str | None = None  # ISO 8601: the occurrence this pack is for
     track: AlarmTrack | None = None
     phrases: list[str] = Field(default_factory=list)
     expires_at: str  # ISO 8601

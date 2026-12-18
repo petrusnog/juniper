@@ -120,6 +120,11 @@ class AlarmStore:
             found = self._collection().find({"owner_id": owner_id}).sort("time", ASCENDING)
             return list(found)
 
+    def list_enabled(self) -> list[dict[str, Any]]:
+        """Every enabled alarm of every owner (what the pack loop walks)."""
+        with self.connection.guard():
+            return list(self._collection().find({"enabled": True}))
+
     def get(self, owner_id: str | None, alarm_id: str) -> dict[str, Any] | None:
         """One alarm of the owner by its id or by a unique prefix of it."""
         if not _HEX.fullmatch(alarm_id):

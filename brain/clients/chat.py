@@ -19,6 +19,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from brain.auth.context import current_client, current_role, current_user
@@ -57,6 +58,8 @@ from brain.trace import message_trace, quote
 from brain.weather import locations
 
 if TYPE_CHECKING:
+    from brain.alarm.pack import Pack
+    from brain.alarm.service import AlarmService
     from brain.memory.alarms import AlarmStore
     from brain.memory.leak_audit import LeakAuditStore, LeakReportStore
     from brain.memory.v2.context import V2Context
@@ -216,6 +219,7 @@ class ChatHandler:
         # The wake-up alarms (ADR-040) and the open connections of devices that fire them.
         self._alarms = alarms
         self._alarm_conns: set[Connection] = set()
+        self.alarm_service: AlarmService | None = None  # set by `open_chat_handler`
         # Where `/vazou` reports go (T-167), and the audit records they point at; None = no MongoDB.
         self._reports = leak_reports
         self._audit = leak_audit
@@ -357,6 +361,8 @@ class ChatHandler:
             return
         self._alarm_conns.add(conn)
         owner = conn.principal.user_id if conn.principal else None
+        if self.alarm_service is not None:
+            self.alarm_service.remember_name(owner, conn.principal.name if conn.principal else None)
         if message.location is not None:
             # Coarse and in memory only: never to the long-term memory, the log or the database.
             where = message.location
@@ -364,6 +370,16 @@ class ChatHandler:
                 owner, city=where.city, latitude=where.latitude, longitude=where.longitude
             )
         await conn.send(await self._schedule_for(owner))
+        if self.alarm_service is not None:
+            for pack, until in self.alarm_service.pending_for(owner):
+                await conn.send(_pack_message(pack, until))
+
+    async def send_alarm_pack(self, owner_id: str | None, pack: Pack, until: datetime) -> None:
+        """A new pack: to every open device of that owner that fires alarms."""
+        message = _pack_message(pack, until)
+        for conn in list(self._alarm_conns):
+            if (conn.principal.user_id if conn.principal else None) == owner_id:
+                await conn.send(message)
 
     async def notify_alarms(self, owner_id: str | None) -> None:
         """The schedule changed: push it to every open device of that owner that fires alarms."""
@@ -1048,6 +1064,52 @@ def _registered_names() -> list[str]:
     return [user.name for user in UserStore().list_users() if user.active]
 
 
+def _pack_message(pack: Pack, until: datetime) -> p.AlarmPack:
+    track = None
+    if pack.track is not None:
+        t = pack.track
+        track = p.AlarmTrack(video_id=t.video_id, title=t.title, artist=t.artist, url=t.url)
+    return p.AlarmPack(
+        alarm_id=pack.alarm_id,
+        fire_at=pack.fire_at,
+        track=track,
+        phrases=pack.phrases,
+        expires_at=until.isoformat(),
+    )
+
+
+def _open_alarm_service(
+    alarm_store: AlarmStore, provider: LLMProvider, v2: Any, handler: ChatHandler
+) -> AlarmService:
+    """The pack loop of the alarms (ADR-040): what she knows about him, his taste, the music."""
+    from brain.alarm.pack import PackBuilder
+    from brain.alarm.service import AlarmService
+    from brain.tools import music as music_tools
+
+    async def context() -> str:
+        if v2 is None:
+            return ""
+        blocks = await v2.context.preview("o gosto musical e o jeito de acordar do usuário")
+        return "\n\n".join(text for _, text in blocks)
+
+    def taste() -> str:
+        if not music_tools.taste_enabled():
+            return ""
+        summary = music_tools.taste_book().summary()
+        if not summary.artists:
+            return ""
+        return "Artistas que ele mais ouve: " + ", ".join(name for name, _ in summary.artists)
+
+    builder = PackBuilder(
+        provider,
+        music_tools.provider if music_tools.enabled() else None,
+        context,
+        taste,
+        settings.alarm.phrases,
+    )
+    return AlarmService(alarm_store, builder, handler.send_alarm_pack)
+
+
 @contextlib.asynccontextmanager
 async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     """Monta o que o servidor precisa (LLM, sessões, memória) e solta tudo ao sair.
@@ -1138,6 +1200,10 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         alarms=alarm_store,
     )
     alarm_tools.bind(alarm_store, handler.notify_alarms)
+    alarm_loop: asyncio.Task[None] | None = None
+    if alarm_store is not None and settings.alarm.enabled:
+        handler.alarm_service = _open_alarm_service(alarm_store, router, v2, handler)
+        alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
     from brain.dashboard.sources import Sources
 
     handler.sources = Sources(
@@ -1160,7 +1226,9 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         yield handler
     finally:
         warm_up.cancel()
-        await asyncio.gather(warm_up, return_exceptions=True)
+        if alarm_loop is not None:
+            alarm_loop.cancel()
+        await asyncio.gather(warm_up, *([alarm_loop] if alarm_loop else []), return_exceptions=True)
         await handler.shutdown()
         activity_recorder.stop()
         if v2 is not None:
