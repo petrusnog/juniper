@@ -104,6 +104,7 @@ test('opens with the bearer token, says hello as a mobile client and becomes con
       version: '0.1.0',
       device_id: 'mobile-1',
       device_name: 'Pixel',
+      capabilities: { alarm: true },
     },
   });
   expect(connection.state).toBe('connecting');

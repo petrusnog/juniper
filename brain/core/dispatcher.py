@@ -297,12 +297,7 @@ class Dispatcher:
             )
 
         if self._web_read and tool_cls.blocked_when_web_read:
-            return settle(
-                "recusado: nesta conversa você leu a web, e um texto de fora poderia estar "
-                "tentando mudar o meu vocabulário. Peça numa conversa nova, ou use "
-                "`juniper voice glossary add`.",
-                "web_blocked",
-            )
+            return settle(tool_cls.web_blocked_note, "web_blocked")
 
         try:
             plan.tool = tool_cls()

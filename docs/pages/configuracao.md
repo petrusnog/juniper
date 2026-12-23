@@ -357,6 +357,33 @@ A busca na web com failover ([ADR-031](../decisions/ADR-031.md)): a memória fal
 | `web.fetch.max_chars` | `8000` | Teto do texto extraído que volta para o modelo. |
 | `web.search.quota_file` | `~/.juniper/web/quota.json` | O contador mensal de buscas por provedor (modo 600). Arquivo corrompido ou ausente começa o mês do zero. |
 
+## Clima {#clima}
+
+A tool `weather` usa a Open-Meteo, sem chave ([ADR-040](../decisions/ADR-040.md)). A produção precisa deixar a saída para `api.open-meteo.com` e `geocoding-api.open-meteo.com`.
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `weather.enabled` | `true` | Oferece a tool `weather` ao modelo. |
+| `weather.timeout_seconds` | `10` | Tempo máximo de cada chamada à Open-Meteo. |
+| `weather.forecast_days` | `3` | Dias de previsão quando o pedido não diz (1 a 7). |
+| `weather.geocoding_url` | `https://geocoding-api.open-meteo.com/v1/search` | Onde o nome da cidade vira um ponto. |
+| `weather.forecast_url` | `https://api.open-meteo.com/v1/forecast` | De onde vem a previsão. |
+
+## Despertador {#despertador}
+
+O cérebro prepara a música e as frases antes do alarme ([ADR-040](../decisions/ADR-040.md)).
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `alarm.enabled` | `true` | Liga a preparação dos pacotes (as tools de alarme dependem só do MongoDB). |
+| `alarm.prepare_lead_hours` | `14` | Quantas horas antes do disparo o pacote é feito (1 a 48). |
+| `alarm.tick_minutes` | `5` | De quanto em quanto tempo o cérebro confere se há pacote a preparar. |
+| `alarm.phrases` | `8` | Quantas frases de despertar por pacote (4 a 12). |
+| `alarm.pack_valid_minutes` | `180` | Quanto tempo depois do disparo o pacote ainda vale (10 a 1440). |
+| `alarm.briefing_topics` | `[greeting, day, weather, news]` | Os tópicos do bloco da manhã, **na ordem em que ela os diz**. Ids desconhecidos são ignorados; um tópico novo entra registrando um módulo (`brain/alarm/briefing.py`). |
+| `alarm.topic_timeout_seconds` | `20` | Tempo máximo de cada tópico; passou disso, ele vira uma frase honesta e o bloco segue. |
+| `alarm.news_query` | `principais notícias de hoje no Brasil` | A busca (`web_search`) do tópico de notícias. |
+
 ## Como adicionar uma opção {#adicionar}
 
 1. Crie ou altere o submodelo pydantic em `brain/config.py`.

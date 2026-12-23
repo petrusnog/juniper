@@ -180,6 +180,24 @@ Extensão compatível do [ADR-023](../decisions/ADR-023.md): uma sessão de voz 
 
 `voice.audio` e `voice.end` valem nos dois sentidos; as demais só na direção da tabela (a outra recebe `bad_request`). Base64 inválido ou `seq` fora do limite também é `bad_request`. Sem fone (`route` diferente de `headset`, ou ausente), o servidor ignora o microfone enquanto a Juniper fala (e por 1 s depois), e o app também não o envia nessa janela.
 
+## Despertador {#despertador}
+
+Mensagens do [ADR-040](../decisions/ADR-040.md), só para clientes que anunciam a capacidade `alarm` no `hello` (`client.capabilities.alarm: true`). São aditivas: `protocol_version` continua 1 e um cliente antigo as ignora.
+
+| Direção | `type` | Campos |
+|---|---|---|
+| cliente → servidor | `alarm.sync` | `location?` (`city?`, `latitude?`, `longitude?`; posição grosseira, nunca gravada) |
+| servidor → cliente | `alarm.schedule` | `timezone`, `alarms[]` (`id`, `time` `HH:MM`, `days` 0 segunda a 6 domingo, `label`, `enabled`) |
+| servidor → cliente | `alarm.pack` | `alarm_id`, `fire_at?`, `track?` (`video_id`, `title`, `artist`, `url`), `phrases[]`, `expires_at` |
+| cliente → servidor | `alarm.dismissed` | `alarm_id` |
+| servidor → cliente | `alarm.briefing` | `alarm_id`, `topics[]` (`id`, `title`, `text`, `ok`) |
+
+- O `alarm.schedule` traz **todos** os alarmes do dono (não é um delta): o aparelho reagenda tudo ao recebê-lo. O servidor o envia em resposta a `alarm.sync` (o aparelho pede ao conectar e depois de reiniciar) e **a cada mudança** feita pelas tools `alarm_set` e `alarm_cancel`, para todos os aparelhos abertos do dono com a capacidade.
+- `alarm.sync` e `alarm.dismissed` de um cliente sem a capacidade recebem `bad_request`. O `alarm_id` do `alarm.dismissed` tem até 64 caracteres; o bloco só sai para um alarme do dono e **uma vez por alarme a cada 60 segundos**.
+- A `location` do `alarm.sync` vira a posição do dono para a tool `weather` (clima pela Open-Meteo, [ADR-040](../decisions/ADR-040.md)): arredondada a duas casas decimais e guardada **só na memória do processo**, nunca em log, banco ou memória de longo prazo; depois de um reinício fica vazia até o próximo `alarm.sync`. Sem posição e sem cidade no pedido, a tool pede a cidade.
+- O `alarm.pack` é feito pelo cérebro até `alarm.prepare_lead_hours` (14) antes de cada disparo, uma vez por ocorrência (`fire_at`), e enviado a todos os aparelhos abertos do dono; quem conecta depois recebe os pacotes prontos logo após o `alarm.schedule` do `alarm.sync`. Vale até `expires_at` (o disparo mais `alarm.pack_valid_minutes`). A música é a primeira candidata que a busca do YouTube acha (sem faixa, `track` vem vazio e o aparelho usa o toque padrão); as frases saem no tom do humor, ou são as fixas (`source` fallback) quando o modelo está fora. Os pacotes ficam só em memória: depois de um reinício o próximo ciclo os refaz.
+- O `alarm.dismissed` desliga o alarme de **uma vez só** no cérebro (e empurra o novo `alarm.schedule`) e dispara o **bloco da manhã**: o cérebro responde com **um** `alarm.briefing`, com os tópicos na ordem de `alarm.briefing_topics` (saudação, resumo do dia pela agenda, previsão pela Open-Meteo e notícias pela `web_search`). Cada tópico traz `text`, já redigido para ser falado no humor dela; `ok: false` é um tópico que falhou, com uma frase honesta no lugar (o bloco nunca falha por causa de um). Sem modelo, o texto é o dos próprios fatos. O aparelho fala os tópicos em ordem e pode exibi-los. Para criar um tópico novo, veja `brain/alarm/briefing.py` (uma classe com `id`, `title` e `build`, registrada em `TOPICS`).
+
 ## Diário de mensagens {#trace}
 
 | Direção | `type` | Campos |

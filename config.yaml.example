@@ -141,3 +141,22 @@ metadocs:
   auto_context: true     # pergunta sobre ela mesma já leva os trechos no turno (sem volta extra)
   top_k: 3               # seções por consulta
   max_chars: 1500        # teto dos trechos entregues ao modelo
+
+weather:
+  # Clima e previsão pela Open-Meteo (ADR-040): API aberta, sem chave. A produção precisa deixar
+  # sair para api.open-meteo.com e geocoding-api.open-meteo.com. A posição do aparelho fica só na
+  # memória do processo (aproximada, duas casas decimais) e nunca vai a log, banco ou memória.
+  enabled: true
+  timeout_seconds: 10
+  forecast_days: 3       # 1 a 7
+
+alarm:
+  # Despertador (ADR-040): o cérebro prepara a música e as frases antes do alarme tocar no app.
+  enabled: true
+  prepare_lead_hours: 14   # quantas horas antes do disparo o pacote é feito
+  tick_minutes: 5          # de quanto em quanto tempo ele confere
+  phrases: 8               # frases de despertar por pacote (4 a 12)
+  pack_valid_minutes: 180  # validade do pacote depois do disparo
+  briefing_topics: [greeting, day, weather, news]  # bloco da manhã, na ordem em que ela diz
+  topic_timeout_seconds: 20
+  news_query: "principais notícias de hoje no Brasil"

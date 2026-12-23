@@ -127,5 +127,6 @@ Uma POC com a biblioteca não oficial autenticou, mas recebeu HTTP 403 em tudo c
 
 - [Integrações](produto-integracoes.md) (Produto): O que a Juniper faz com a agenda do Google, a música do YouTube e os repositórios git, e o que cada integração precisa.
 - [Tools](tools.md) (Documentação Técnica): Como uma tool é definida, registrada e executada: Tool, ToolResult, Tier, Locality e o registry.
+- [Despertador](despertador.md) (Documentação Técnica): a música do alarme é escolhida pelo gosto e pelo humor e tocada com este mesmo autoplay.
 - [App mobile](mobile.md) (Documentação Técnica): O app Android da Juniper (React Native): conexão, chat de texto, chat de voz contínuo, executor open_url com autoplay de música e o roteiro de aceite no aparelho.
 - [Executor](executor.md) (Documentação Técnica): O dispositivo como corpo da Juniper: comandos estruturados, revalidação local e a tool open_url.
