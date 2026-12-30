@@ -25,7 +25,7 @@ from brain.core.leak_report import REPORT_EXCHANGES, Exchange, exchanges_from_hi
 from brain.core.session import Session, Turn, WebRead
 from brain.core.style import DashFilter
 from brain.core.title import draft_title, generate, is_thin
-from brain.eventlog import bind_session, event_log
+from brain.eventlog import bind_session, event_log, mark_private
 from brain.llm.base import LLMProvider
 from brain.llm.types import Message, TokenUsage, ToolCall
 from brain.memory.retrieval import RecalledContext
@@ -104,6 +104,7 @@ class Agent:
         self.channel_note: str | None = None
         self._executed_until: int | None = None
         self._used_tools = False
+        self._private_mark = 0  # ``Dispatcher.private_calls`` when the turn started
         self._web_reads: list[WebRead] = []
         self._interrupted = False  # the user cut the turn in progress (voice barge-in, cancel)
         self._checkpoint = 0  # where the turn in progress starts in the history (its user message)
@@ -170,6 +171,8 @@ class Agent:
         self._executed_until = None
         self._used_tools = False
         self._web_reads = []
+        self._private_mark = self._dispatcher.private_calls
+        mark_private(self._private_mark > 0)  # a new task per message: say it again
         self._interrupted = False
         self._leaked = False
         self._streaming, self._streaming_raw = [], []
@@ -194,19 +197,20 @@ class Agent:
             )
             if interrupted:
                 partial = "".join(self._streaming) or "".join(self._streaming_raw)
-                self._finish_turn(user_input, "", partial=partial)
+                turn = self._finish_turn(user_input, "", partial=partial)
                 self._name_conversation()
             with self._stages.stage("persist"):
                 self._persist()
-            if interrupted:
-                await self._sink(self._turns[-1])
+            if interrupted and turn is not None:
+                await self._sink(turn)
             self._log_timing()
             raise
-        self._finish_turn(user_input, reply)
+        turn = self._finish_turn(user_input, reply)
         self._name_conversation()
         with self._stages.stage("persist"):
             self._persist()
-            await self._sink(self._turns[-1])
+            if turn is not None:
+                await self._sink(turn)
         message_trace.step(
             "Agente",
             f"A resposta final ficou pronta ({len(reply)} caracteres) e a conversa foi salva"
@@ -219,7 +223,7 @@ class Agent:
         self._log_timing()
         return reply
 
-    def _finish_turn(self, user_input: str, reply: str, *, partial: str = "") -> None:
+    def _finish_turn(self, user_input: str, reply: str, *, partial: str = "") -> Turn | None:
         """Count the turn and queue it for memory (``reply`` is empty for an interrupted one;
         ``partial`` is what she had said when he cut her off, kept only for a leak report)."""
         self._current = None
@@ -236,16 +240,21 @@ class Agent:
         if self._leaked:
             # What she said is kept out of memory (and of the night): the evidence is in the audit.
             event_log.log("leak_quarantined", turn=index)
-        self._turns.append(
-            Turn(
-                user_input,
-                "" if self._leaked else reply,
-                index=index,
-                used_tools=self._used_tools,
-                leaked=self._leaked,
-                consultations=tuple(self._web_reads),
-            )
+        if self._dispatcher.private_calls > self._private_mark:
+            return None  # personal data of another application (ADR-041): nothing to remember
+        # Later turns of that conversation keep what the person said, not her reply: she may
+        # repeat from the history what the service returned.
+        after_private = self._dispatcher.private_calls > 0
+        turn = Turn(
+            user_input,
+            "" if self._leaked or after_private else reply,
+            index=index,
+            used_tools=self._used_tools or after_private,
+            leaked=self._leaked,
+            consultations=tuple(self._web_reads),
         )
+        self._turns.append(turn)
+        return turn
 
     # --- the title of the conversation (T-225, core/title.py) ---
 

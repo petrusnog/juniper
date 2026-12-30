@@ -26,7 +26,7 @@ import httplib2
 import httpx
 
 from brain.config import settings
-from brain.eventlog import event_log
+from brain.eventlog import event_log, is_private
 
 
 def _enabled() -> bool:
@@ -104,10 +104,47 @@ def scrub_file_content(value: Any) -> Any:
     return value
 
 
+PRIVATE = "<oculto: dados de um serviço privado>"
+
+
+def _private_prefixes() -> tuple[str, ...]:
+    return tuple(f"{name}_" for name, cfg in settings.mcp.services.items() if cfg.private)
+
+
+def _calls_private_tool(body: Any) -> bool:
+    """A request whose history holds a call to a private service (its schemas do not count)."""
+    prefixes = _private_prefixes()
+    messages = body.get("messages") if isinstance(body, dict) else None
+    if not prefixes or not isinstance(messages, list):
+        return False
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        if message.get("role") == "tool" and str(message.get("name", "")).startswith(prefixes):
+            return True
+        for call in message.get("tool_calls") or []:
+            function = call.get("function") if isinstance(call, dict) else None
+            if isinstance(function, dict) and str(function.get("name", "")).startswith(prefixes):
+                return True
+    return False
+
+
+def _answers_with_private_tool(body: Any) -> bool:
+    """A reply (JSON or a stream of it) that asks for a tool of a private service."""
+    prefixes = _private_prefixes()
+    if not prefixes or body is None:
+        return False
+    text = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False, default=str)
+    names = "|".join(re.escape(p) for p in prefixes)
+    return re.search(rf'"name"\s*:\s*"(?:{names})', text) is not None
+
+
 def _log_request(
     req_id: str, service: str, method: str, url: str, headers: dict[str, str], body: Any
 ) -> None:
     body = scrub_file_content(body)
+    if body is not None and (is_private() or _calls_private_tool(body)):
+        body = PRIVATE
     event_log.log(
         "http_request",
         limit=_limit(),
@@ -131,6 +168,8 @@ def _log_response(
     total_ms: int,
     body_bytes: int,
 ) -> None:
+    if body is not None and (is_private() or _answers_with_private_tool(body)):
+        body = PRIVATE
     event_log.log(
         "http_response",
         limit=_limit(),

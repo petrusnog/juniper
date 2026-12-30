@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Serviços MCP — Livro de bolso Juniper</title>
+<meta name="description" content="Como ligar outra aplicação por MCP, com risco, confirmação e privacidade.">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" type="image/png" href="assets/favicon-neon.png">
+<!-- GERADO por scripts/build_docs.py a partir de docs/pages/mcp.md. Não edite este arquivo. -->
+</head>
+<body>
+<main id="content">
+<div class="crumb"><a href="index.html">Início</a> / Documentação Técnica / Núcleo / Serviços MCP</div>
+<h1>Serviços MCP <span class="tag g">pronta</span></h1>
+<p class="lead">Como ligar outra aplicação por MCP, com risco, confirmação e privacidade.</p>
+<h2 id="visao-geral">Visão geral</h2>
+<p>A Juniper usa outras aplicações suas pelo <strong>MCP</strong> (<a href="adr-041.html">ADR-041</a>). Cada uma continua dona dos próprios dados e da própria tela; a Juniper só pede, pelas tools que o serviço oferece. Analogia: ela é a chefe de gabinete e cada aplicação é um departamento.</p>
+<h2 id="ligar">Ligar um serviço</h2>
+<ol><li>Suba o serviço numa rede que o cérebro alcance, <strong>sem porta pública</strong>.</li><li>Grave o token dele num arquivo que o cérebro lê (em produção, na pasta <code>certs/</code>, já montada só para leitura).</li><li>Declare o serviço no <code>config.yaml</code>:</li></ol>
+<pre><code class="lang-yaml">mcp:
+  services:
+    finance:
+      url: http://financial:8000/mcp
+      token_file: ~/.juniper/certs/financial-mcp-token
+      tools:
+        month_summary: read
+        add_transaction: write
+        delete_transaction: destructive</code></pre>
+<p>As tools aparecem como <code>finance_month_summary</code> etc. A lista de opções está em <a href="configuracao.html#mcp">Configuração</a>.</p>
+<h2 id="regras">O que vale para toda tool de serviço</h2>
+<div class="tablewrap"><table class="tbl"><thead><tr><th>Situação</th><th>O que acontece</th></tr></thead><tbody><tr><td>Tool <code>read</code></td><td>executa na hora</td></tr><tr><td><code>write</code> ou <code>destructive</code></td><td>pergunta antes, sempre</td></tr><tr><td>Tool que o <code>config.yaml</code> não nomeia</td><td><code>write</code></td></tr><tr><td><code>forbidden</code></td><td>não é oferecida ao modelo</td></tr><tr><td>Depois de qualquer resposta do serviço</td><td>o conteúdo é tratado como de fora: <code>remember</code> recusa e as tools de saída perguntam</td></tr><tr><td>Serviço fora do ar</td><td>ela responde com o erro; a tentativa de registro se repete a cada 30 s</td></tr></tbody></table></div>
+<h2 id="privacidade">Dados pessoais</h2>
+<p>Com <code>private: true</code> (padrão), argumentos e saída não vão para o log (nem o corpo das chamadas ao modelo em <code>logging.wire</code>, desde que a tool é pedida até o fim da conversa), e o turno fica fora da memória de longo prazo e do sonho. A primeira chamada de uma conversa leva só a fala da pessoa e é registrada como qualquer outra. <strong>O modelo continua recebendo tudo</strong> para responder, e o histórico da conversa é salvo como sempre (<a href="adr-041.html">ADR-041</a>).</p>
+<h2 id="codigo">Código</h2>
+<p><code>brain/integrations/</code>: <code>client.py</code> (a conexão), <code>tools.py</code> (gera a <code>Tool</code>) e <code>manager.py</code> (registra e tenta de novo). Sobe com o servidor e com o chat local do terminal.</p>
+<h2 id="para-saber-mais">Para saber mais</h2>
+<ul><li><a href="tools.html">Tools</a> (Documentação Técnica): Como uma tool é definida, registrada e executada.</li><li><a href="seguranca.html">Segurança</a> (Documentação Técnica): Tiers, confirmação e conteúdo de fora.</li><li><a href="configuracao.html">Configuração</a> (Documentação Técnica): Todas as opções e a precedência entre elas.</li></ul>
+</main>
+<script src="assets/docs-data.js"></script>
+<script src="assets/layout.js"></script>
+<script src="assets/search.js"></script>
+</body>
+</html>

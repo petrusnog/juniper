@@ -24,7 +24,7 @@ from typing import Any, Protocol
 
 from brain.config import settings
 from brain.core.consent import mentions_all
-from brain.eventlog import event_log
+from brain.eventlog import event_log, mark_private
 from brain.llm.types import Message, ToolCall
 from brain.tools.base import Locality, Tier, Tool, ToolResult
 from brain.tools.registry import ToolRegistry
@@ -157,6 +157,8 @@ class Dispatcher:
         self._tainted = False
         # Web text is in this conversation (T-218): the voice glossary tools are closed.
         self._web_read = False
+        # Calls to tools that handle personal data (ADR-041); it only grows.
+        self.private_calls = 0
         self._registry = tool_registry or default_registry
         self._timeout = (
             confirmation_timeout
@@ -174,7 +176,8 @@ class Dispatcher:
         return self._tainted
 
     def restore_web_guard(self, messages: Iterable[Message]) -> None:
-        """A resumed conversation still holds what its earlier tool calls brought (T-218).
+        """A resumed conversation still holds what its earlier tool calls brought (T-218,
+        ADR-041: also what came from an MCP service).
 
         The guard lives in this object, and a conversation loaded from the store gets a new one,
         but the web text is in the history the model reads: so it is rebuilt from the history, by
@@ -184,18 +187,28 @@ class Dispatcher:
             if message.role != "tool" or not message.name:
                 continue
             tool_cls = self._registry.get(message.name)
-            if (
-                tool_cls is not None
-                and tool_cls.reads_web
-                and not (message.content or "").startswith("ERRO:")
-            ):
+            # By name too: the service may be down (its tools absent) when a chat is resumed.
+            service = next(
+                (c for n, c in settings.mcp.services.items() if message.name.startswith(f"{n}_")),
+                None,
+            )
+            if (tool_cls is not None and tool_cls.private) or (service and service.private):
+                self.private_calls += 1
+            if (message.content or "").startswith("ERRO:"):
+                continue
+            if tool_cls is not None and tool_cls.reads_web:
                 self._web_read = True
-                return
+            if service is not None:
+                self._tainted = True
 
     @property
     def web_read(self) -> bool:
         """Web text is in this conversation (T-218); like the file taint, it is never reset."""
         return self._web_read
+
+    def _note_private(self) -> None:
+        self.private_calls += 1
+        mark_private()
 
     async def dispatch(self, call: ToolCall) -> Message:
         """Execute one ``call`` and wrap the outcome as a ``role="tool"`` message."""
@@ -284,6 +297,8 @@ class Dispatcher:
 
         if tool_cls is None:
             return settle(f"ferramenta desconhecida: {call.name}", "unknown")
+        if tool_cls.private:
+            self._note_private()  # asked for is enough: the arguments are already personal
         if tool_cls.tier is Tier.FORBIDDEN:
             return settle("ação proibida: esta ferramenta nunca executa", "forbidden")
         problem = validate_arguments(tool_cls.parameters, call.arguments)
@@ -291,8 +306,8 @@ class Dispatcher:
             return settle(f"argumentos inválidos: {problem}", "invalid")
         if self._tainted and tool_cls.blocked_when_tainted:
             return settle(
-                "recusado: neste turno você leu um arquivo da pessoa, e o conteúdo dele não "
-                "pode ser guardado na memória. Peça a ela que diga o que quer lembrar.",
+                "recusado: nesta conversa você leu um arquivo ou dados de um serviço da pessoa, "
+                "e isso não pode ser guardado na memória. Peça numa conversa nova.",
                 "tainted_blocked",
             )
 
@@ -314,6 +329,7 @@ class Dispatcher:
                 and tool_cls.tier is not Tier.READ
                 and await _asks(plan.tool, tool_cls, call)
             )
+            asks = asks or tool_cls.always_asks
             foreign, device, device_id = (False, None, None)
             if self._gateway is not None and tool_cls.asks_outside_origin:
                 foreign, device, device_id = self._gateway.target_for(call.name)
@@ -333,6 +349,8 @@ class Dispatcher:
 
     async def _run(self, plan: _Plan) -> tuple[ToolResult, str]:
         assert plan.tool is not None and plan.tool_cls is not None  # early plans never get here
+        if plan.tool_cls.private:
+            self._note_private()
         decision = (
             "confirmed_in_context"
             if plan.in_context
@@ -376,6 +394,8 @@ class Dispatcher:
             for name in cls.sensitive_args:  # a file's text is never logged: only its size
                 if isinstance(args.get(name), str):
                     args[name] = f"[{len(args[name])} chars]"
+                elif args.get(name) is not None:  # a number can be personal too (an amount)
+                    args[name] = "[oculto]"
             if cls.sensitive_output and output is not None:
                 digest = hashlib.sha256(output.encode()).hexdigest()
                 output = f"[{len(output)} chars sha256={digest[:16]}]"

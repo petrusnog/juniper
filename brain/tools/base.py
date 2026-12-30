@@ -87,6 +87,11 @@ class Tool(ABC):
         "recusado: nesta conversa você leu a web, e um texto de fora poderia estar tentando "
         "mudar o meu vocabulário. Peça numa conversa nova, ou use `juniper voice glossary add`."
     )
+    # Asks before every call, even with ``agent.confirm_actions`` off (writes on another
+    # application, ADR-041).
+    always_asks: ClassVar[bool] = False
+    # What it handles is personal: the turn stays out of long-term memory and of the dream.
+    private: ClassVar[bool] = False
     # A READ tool that still asks when the turn did not come from the device that runs it.
     asks_outside_origin: ClassVar[bool] = False
     # A "sim" to a question that merely named the subjects is not enough (destructive file tools).

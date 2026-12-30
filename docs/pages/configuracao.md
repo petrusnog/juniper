@@ -384,6 +384,16 @@ O cérebro prepara a música e as frases antes do alarme ([ADR-040](../decisions
 | `alarm.topic_timeout_seconds` | `20` | Tempo máximo de cada tópico; passou disso, ele vira uma frase honesta e o bloco segue. |
 | `alarm.news_query` | `principais notícias de hoje no Brasil` | A busca (`web_search`) do tópico de notícias. |
 
+## Serviços MCP {#mcp}
+
+Outras aplicações suas ([Serviços MCP](mcp.md), [ADR-041](../decisions/ADR-041.md)). Vazio por padrão.
+
+| Opção | Padrão | Efeito |
+|---|---|---|
+| `mcp.services` | `{}` | mapa de nome (letras minúsculas e números; prefixa as tools) para o serviço |
+
+Cada serviço tem `url` (obrigatória, `http` ou `https`), `token_file` (arquivo do token Bearer), `timeout_seconds` (10), `private` (`true`: fora dos logs, da memória e do sonho) e `tools` (nome da tool no serviço para `read`, `write`, `destructive` ou `forbidden`; o que faltar é `write`).
+
 ## Como adicionar uma opção {#adicionar}
 
 1. Crie ou altere o submodelo pydantic em `brain/config.py`.

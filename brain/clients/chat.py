@@ -1222,6 +1222,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
     é o healthcheck de partida.
     """
     from brain.activity.recorder import recorder as activity_recorder
+    from brain.integrations import McpIntegrations
     from brain.llm.router import LLMRouter
     from brain.memory.longterm import (
         long_term_enabled,
@@ -1324,7 +1325,9 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         transcripts=settings.dashboard.transcripts,
     )
     warm_up = asyncio.get_running_loop().create_task(handler.warm_up())
+    integrations = McpIntegrations(settings.mcp.services, registry)
     try:
+        await integrations.start()
         if handler.alarm_service is not None:
             alarm_loop = asyncio.get_running_loop().create_task(handler.alarm_service.run())
         if activity is not None:
@@ -1332,6 +1335,7 @@ async def open_chat_handler() -> AsyncIterator[ChatHandler]:
         yield handler
     finally:
         warm_up.cancel()
+        await integrations.stop()
         if alarm_loop is not None:
             alarm_loop.cancel()
         await asyncio.gather(warm_up, *([alarm_loop] if alarm_loop else []), return_exceptions=True)
