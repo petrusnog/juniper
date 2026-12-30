@@ -65,6 +65,7 @@ Estado atual do projeto (marcos entregues, o que não existe, dívidas): [JUNIPE
 - [LLM](pages/llm.md): O contrato LLMProvider, os tipos, os erros, os três providers, o streaming e o LLMRouter com failover.
 - [Tools](pages/tools.md): Como uma tool é definida, registrada e executada: Tool, ToolResult, Tier, Locality e o registry.
 - [Segurança](pages/seguranca.md): Os quatro tiers, o que ainda pergunta antes de agir, a confirmação na conversa, o tratamento de segredos e a regra "conteúdo…
+- [Serviços MCP](pages/mcp.md): Como ligar outra aplicação por MCP, com risco, confirmação e privacidade.
 - [Observabilidade](pages/observabilidade.md): O log técnico (JSONL, um arquivo por dia), `juniper logs`, a captura das requisições HTTP, a rotação diária e a medição de tempo…
 - [Login com MFA](pages/login.md): O login global com segundo fator (TOTP) que vale para todo cliente da Juniper: CLI, Telegram, dashboard e app.
 - [Metadocumentação](pages/metadocs.md): Como a Juniper responde sobre a própria arquitetura: detector de perguntas por palavras-chave, busca BM25 local na documentação…
@@ -132,3 +133,4 @@ Cada ADR, o status e as páginas que o citam.
 - [ADR-038](decisions/ADR-038.md): Pediu, ela faz: a confirmação por tier deixa de ser o padrão (Aceito) · `agente`, `architecture`, `cli`, `configuracao`, `contribuindo`, `desktop`, `despertador`, `executor`, `google-calendar`, `integrar-cliente`, `memoria-longo-prazo`, `produto-ferramentas`, `produto`, `protocolo`, `seguranca`, `tools`, `voz-audio`
 - [ADR-039](decisions/ADR-039.md): Memória V4: tudo é crença (atributos, categorias e sonho por camada) (Aceito) · `configuracao`, `dashboard`, `memoria-v4`
 - [ADR-040](decisions/ADR-040.md): Good Morning, Juniper: o despertador (Proposto) · `configuracao`, `despertador`, `mobile`, `protocolo`
+- [ADR-041](decisions/ADR-041.md): Outras aplicações por MCP: a Juniper como cliente (Proposto) · `configuracao`, `mcp`

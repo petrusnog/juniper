@@ -190,6 +190,7 @@ Cobrem: classe não instanciável, `to_schema()` igual ao formato do ADR-002 (e 
 - [Agenda Google](google-calendar.md) (Documentação Técnica): Ler, marcar, alterar e desmarcar compromissos no Google Calendar, com checagem de conflitos.
 - [Música](musica.md) (Documentação Técnica): Achar e tocar músicas pelo YouTube Music do celular, criar playlists e aprender o gosto musical, pela YouTube Data API oficial.
 - [Comandos git](git.md) (Documentação Técnica): search e deploy no terminal e pelo agente (git_search e git_deploy).
+- [Serviços MCP](mcp.md) (Documentação Técnica): Ligar outra aplicação sua por MCP, com risco por tool e privacidade.
 
 ### Vocabulário de voz
 

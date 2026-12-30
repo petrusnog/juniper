@@ -160,3 +160,16 @@ alarm:
   briefing_topics: [greeting, day, weather, news]  # bloco da manhã, na ordem em que ela diz
   topic_timeout_seconds: 20
   news_query: "principais notícias de hoje no Brasil"
+
+# Outras aplicações suas, alcançadas por MCP na rede privada (ADR-041, docs/pages/mcp.md).
+# mcp:
+#   services:
+#     finance:                                  # prefixo das tools: finance_<nome>
+#       url: http://financial:8000/mcp
+#       token_file: ~/.juniper/certs/financial-mcp-token
+#       timeout_seconds: 10
+#       private: true                           # fora dos logs, da memória e do sonho
+#       tools:                                  # o risco é você quem diz; fora daqui é write
+#         month_summary: read
+#         add_transaction: write
+#         delete_transaction: destructive

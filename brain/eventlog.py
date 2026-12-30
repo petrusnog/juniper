@@ -32,6 +32,19 @@ def bind_session(session_id: str) -> None:
     _current_session.set(session_id)
 
 
+# True while the conversation being served holds personal data of an MCP service (ADR-041).
+_private: ContextVar[bool] = ContextVar("juniper_log_private", default=False)
+
+
+def mark_private(value: bool = True) -> None:
+    """The wire log must not keep what this task (and the ones it spawns) sends and receives."""
+    _private.set(value)
+
+
+def is_private() -> bool:
+    return _private.get()
+
+
 def current_session() -> str:
     """The conversation bound to this task ("" when none)."""
     return _current_session.get()

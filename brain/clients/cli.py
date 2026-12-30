@@ -36,6 +36,7 @@ from brain.core.dispatcher import Dispatcher
 from brain.core.resume import previous_session
 from brain.core.session import Session
 from brain.eventlog import event_log
+from brain.integrations import McpIntegrations
 from brain.llm.errors import LLMAuthError, LLMError, LLMRateLimitError
 from brain.llm.friendly import PROVIDER_PT, friendly_error
 from brain.llm.router import PROVIDERS, LLMRouter
@@ -473,9 +474,14 @@ async def _chat(message: str | None, provider: str | None, resume: bool = False)
         printer.say(str(exc), "yellow")
     if v2 is not None:
         v2.context.inner = memory
+    dispatcher = Dispatcher(conversational=True)
+    integrations = McpIntegrations(settings.mcp.services, registry)
+    await integrations.start()
+    if session is not None:
+        dispatcher.restore_web_guard(session.history)
     agent = Agent(
         router,
-        Dispatcher(conversational=True),
+        dispatcher,
         session=session,
         store=store,
         memory=v2.context if v2 else memory,
@@ -496,6 +502,7 @@ async def _chat(message: str | None, provider: str | None, resume: bool = False)
         await remember_conversation(agent, memory, printer, background)
         return code
     finally:
+        await integrations.stop()
         memory_tools.bind(None)
         if v2 is not None:
             v2.close()

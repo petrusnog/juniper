@@ -39,6 +39,10 @@ class ToolRegistry:
         self._tools[cls.name] = cls
         return cls
 
+    def unregister(self, name: str) -> None:
+        """Remove a tool registered at run time (an MCP service that is being closed)."""
+        self._tools.pop(name, None)
+
     def get(self, name: str) -> type[Tool] | None:
         """Return the tool class, or None if unknown (the dispatcher reports it to the LLM)."""
         return self._tools.get(name)

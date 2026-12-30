@@ -2,7 +2,7 @@
 
 > **Propósito:** o estado atual do projeto, em uma página, para quem vai trabalhar nele (gente ou agente). Detalhes ficam nas notas ligadas: comece pelo [mapa da documentação](MAPA.md) e vá só ao que precisa.
 > **Idioma:** documentação em PT-BR. Código, comentários, docstrings e logs em inglês. Mensagens ao usuário final em PT-BR.
-> **Última atualização:** 2026-11-09 · **Branch:** `master` · **Repo:** https://github.com/petrusnog/juniper · **Autor:** Petrus Rennan (pnogueira)
+> **Última atualização:** 2026-12-30 · **Branch:** `master` · **Repo:** https://github.com/petrusnog/juniper · **Autor:** Petrus Rennan (pnogueira)
 
 ---
 
@@ -51,9 +51,10 @@ Todas as épicas e tasks planejadas até aqui foram entregues e mergeadas em `ma
 | Título das conversas | Cada conversa ganha um título: rascunho com as primeiras palavras e, em segundo plano, o do modelo; o usuário renomeia e o dele nunca é trocado. Aparece e se renomeia no app, no desktop, no dashboard, no Telegram (`/conversas`, `/renomear`, `/retomar`) e no terminal (também `juniper conversas`/`renomear`). Protocolo: `session.rename`, `session.renamed`, `session.titled`, `title` em `SessionSummary` e `SessionState` (compatível, `protocol_version` 1). | #322 a #326 (T-225 a T-229) | 036 | [Título das conversas](pages/titulos.md) |
 | Pediu, ela faz | A confirmação por tier deixa de ser o padrão: `WRITE` e `DESTRUCTIVE` executam na hora; a chave `agent.confirm_actions` (padrão `false`) devolve a pergunta; seguem `FORBIDDEN`, `precheck`, conteúdo de fora e leitura por outro canal; persona e descrições das tools mandam agir direto | T-232 (#334) | 038 | [Segurança](pages/seguranca.md#ainda-pergunta), [Agente](pages/agente.md#dispatcher) |
 | Diário exato do sonho | Cada fase do sonho grava no `dream_run` o que fez (`changes`: tipo, id e operação) e o que recusou (`refused`: código e motivo), só ids e códigos, nunca texto; o ensaio devolve o que gravaria. A tela Sonhos passa a preferi-lo quando a T-245 estiver no `master` | #356 (T-246) | 017 | [Memória V2](pages/memoria-v2.md#diario-exato) |
+| Serviços MCP | A Juniper é cliente MCP: cada aplicação declarada em `mcp.services` vira tools `<serviço>_<tool>`, com risco definido pelo dono, confirmação em toda escrita, e turnos de serviço privado fora do log, da memória e do sonho. **Proposto; verificado com um serviço real e modelos roteirizados, não com um modelo real nem em produção** | — | 041 | [Serviços MCP](pages/mcp.md) |
 | Documentação | Livro de bolso em seis trilhas, ADRs, mapa gerado, busca local e grafo no Obsidian | PR #228 e seguintes | — | [Mapa](MAPA.md) |
 
-**Tools registradas (34):** `list_events`, `create_event`, `update_event`, `delete_event` (agenda); `remember`, `update_profile`, `recall`, `forget` (memória); `music_search`, `play_music`, `music_playlists`, `music_playlist_create`, `music_playlist_add`, `music_feedback` (música); `open_url` (executor); `git_search`, `git_deploy` (git); `docs_search` (documentação); `report_issue` (ocorrências); `alarm_set`, `alarm_list`, `alarm_cancel` (despertador, ADR-040); `weather` (clima, Open-Meteo); `web_search`, `web_fetch` (web, só leitura, ADR-031 e ADR-039); `fs_list`, `fs_search`, `fs_read`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_replace`, `fs_trash` (arquivos do desktop, ADR-033).
+**Tools registradas no código (34), além das que vêm de serviços MCP:** `list_events`, `create_event`, `update_event`, `delete_event` (agenda); `remember`, `update_profile`, `recall`, `forget` (memória); `music_search`, `play_music`, `music_playlists`, `music_playlist_create`, `music_playlist_add`, `music_feedback` (música); `open_url` (executor); `git_search`, `git_deploy` (git); `docs_search` (documentação); `report_issue` (ocorrências); `alarm_set`, `alarm_list`, `alarm_cancel` (despertador, ADR-040); `weather` (clima, Open-Meteo); `web_search`, `web_fetch` (web, só leitura, ADR-031 e ADR-039); `fs_list`, `fs_search`, `fs_read`, `fs_write`, `fs_mkdir`, `fs_move`, `fs_copy`, `fs_replace`, `fs_trash` (arquivos do desktop, ADR-033).
 
 **Não implementado (decidido ou planejado, sem código):**
 
@@ -75,7 +76,7 @@ Todas as épicas e tasks planejadas até aqui foram entregues e mergeadas em `ma
 ## 3. Stack
 
 - **Python ≥ 3.11** (CI e imagem de produção em 3.12), venv em `.venv/`. Ambiente de desenvolvimento: Linux/WSL, ZSH, ou Docker ([Ambiente Docker](pages/dev-docker.md)).
-- **Runtime:** `httpx`, `pydantic` v2, `pydantic-settings`, `pyyaml`, `python-dotenv`, `rich`, `typer`, `groq`, `websockets>=14`, `python-telegram-bot` 21–22, `pymongo`, `numpy`, `onnxruntime` + `tokenizers` (embeddings locais), `google-api-python-client` + `google-auth`.
+- **Runtime:** `httpx`, `pydantic` v2, `pydantic-settings`, `pyyaml`, `python-dotenv`, `rich`, `typer`, `groq`, `websockets>=14`, `python-telegram-bot` 21–22, `pymongo`, `numpy`, `onnxruntime` + `tokenizers<1` (embeddings locais; a 1.0 quebra o embedder), `mcp` (serviços externos), `google-api-python-client` + `google-auth`.
 - **Dev:** `pytest`, `pytest-asyncio` (modo `auto`), `mongomock`, `ruff`, `mypy`. Cerca de 3 mil testes (`pytest -m "not integration"`); os de integração dependem de MongoDB/modelos e ficam fora do CI.
 - **LLM** ([ADR-009](decisions/ADR-009.md)): **DeepInfra** (principal, API compatível com a da OpenAI), **Groq** (segunda opção, `openai/gpt-oss-120b`), **Ollama** (reserva local, prompt compacto). Failover pela ordem de `llm.priority`.
 - **Dados:** MongoDB (sessões, memória, Memória V2); o token OAuth da música (`music.oauth_file`, modo 600) e o token do servidor ficam em arquivos fora do git.
@@ -229,6 +230,7 @@ O texto de cada ADR está em `decisions/`; o índice por assunto e as páginas q
 | [038](decisions/ADR-038.md) | Pediu, ela faz: a confirmação por tier deixa de ser o padrão; chave `agent.confirm_actions`; substitui em parte o 006 e o 010 (aceito). |
 | [039](decisions/ADR-039.md) | Memória V4: tudo é crença (valência, intensidade, categorias que reaproveitam as existentes, retratos versionados, escada do senso de si, mundo pelo sonho); remove o estudo e libera o modelo; substitui o ADR-019 e parte dos ADRs 030 e 031 (aceito). |
 | [040](decisions/ADR-040.md) | Good Morning, Juniper: despertador disparado pelo relógio do aparelho, recorrência no cérebro, pacote (música e frases no tom do humor) preparado antes, bloco da manhã em tópicos registráveis, clima pela Open-Meteo, notícias pela `web_search`, localização do aparelho (proposto). |
+| [041](decisions/ADR-041.md) | Outras aplicações por MCP: a Juniper como cliente; risco definido pelo dono, escrita sempre com confirmação, dados de serviço privado fora de logs, memória e sonho (proposto). |
 
 ---
 

@@ -18,6 +18,7 @@ Ver ADR-003 (docs/decisions/ADR-003-configuracao.md).
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -471,6 +472,35 @@ class ToolsSettings(BaseModel):
 
     security: SecuritySettings = Field(default_factory=SecuritySettings)
     open_url: OpenUrlSettings = Field(default_factory=OpenUrlSettings)
+
+
+class McpServiceSettings(BaseModel):
+    """Uma aplicação sua que a Juniper alcança por MCP (ADR-041)."""
+
+    url: str = Field(pattern=r"^https?://")
+    # Arquivo com o token Bearer do serviço (montado, nunca no YAML).
+    token_file: Path | None = None
+    timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+    # Dados pessoais: saem dos logs e ficam fora da memória de longo prazo e do sonho.
+    private: bool = True
+    # O risco de cada tool do serviço. A que não estiver aqui é `write`.
+    tools: dict[str, Literal["read", "write", "destructive", "forbidden"]] = Field(
+        default_factory=dict
+    )
+
+
+class McpSettings(BaseModel):
+    """Serviços MCP (ADR-041). O nome de cada um prefixa as suas tools (`nome_tool`)."""
+
+    services: dict[str, McpServiceSettings] = Field(default_factory=dict)
+
+    @field_validator("services")
+    @classmethod
+    def _names(cls, value: dict[str, McpServiceSettings]) -> dict[str, McpServiceSettings]:
+        bad = [n for n in value if not re.fullmatch(r"[a-z][a-z0-9]*", n)]
+        if bad:
+            raise ValueError(f"nome de serviço MCP deve ter só letras minúsculas e números: {bad}")
+        return value
 
 
 class GoogleSettings(BaseModel):
@@ -1126,6 +1156,7 @@ class Settings(BaseSettings):
     web: WebSettings = Field(default_factory=WebSettings)
     weather: WeatherSettings = Field(default_factory=WeatherSettings)
     alarm: AlarmSettings = Field(default_factory=AlarmSettings)
+    mcp: McpSettings = Field(default_factory=McpSettings)
 
     # Segredos (sempre via env)
     groq_api_key: SecretStr | None = Field(default=None, alias="JUNIPER_GROQ_API_KEY")
